@@ -17,6 +17,7 @@ import (
 
 var _ resource.Resource = &FederatedCredentialClaimResource{}
 var _ resource.ResourceWithImportState = &FederatedCredentialClaimResource{}
+var _ resource.ResourceWithIdentity = &FederatedCredentialClaimResource{}
 
 type FederatedCredentialClaimResource struct {
 	client *terrakube.Client
@@ -94,6 +95,7 @@ func (r *FederatedCredentialClaimResource) Create(ctx context.Context, req resou
 
 	tflog.Info(ctx, "Federated Credential Claim Resource Created", map[string]any{"success": true})
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
+	resp.Diagnostics.Append(federatedCredentialClaimResourceIdentity.set(ctx, resp.State, resp.Identity)...)
 }
 
 func (r *FederatedCredentialClaimResource) Read(ctx context.Context, req resource.ReadRequest, resp *resource.ReadResponse) {
@@ -102,6 +104,9 @@ func (r *FederatedCredentialClaimResource) Read(ctx context.Context, req resourc
 	if resp.Diagnostics.HasError() {
 		return
 	}
+	// Set the identity before anything can remove the resource: the framework rejects a read
+	// that ends without one, also when the resource is gone.
+	resp.Diagnostics.Append(federatedCredentialClaimResourceIdentity.set(ctx, req.State, resp.Identity)...)
 
 	claim, err := r.client.FederatedClaims.Get(ctx, state.FederatedCredentialId.ValueString(), state.ID.ValueString())
 	if terrakube.IsNotFound(err) {
@@ -119,6 +124,7 @@ func (r *FederatedCredentialClaimResource) Read(ctx context.Context, req resourc
 	state.ClaimValue = types.StringValue(claim.ClaimValue)
 
 	resp.Diagnostics.Append(resp.State.Set(ctx, &state)...)
+	resp.Diagnostics.Append(federatedCredentialClaimResourceIdentity.set(ctx, resp.State, resp.Identity)...)
 }
 
 func (r *FederatedCredentialClaimResource) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {
@@ -154,6 +160,7 @@ func (r *FederatedCredentialClaimResource) Update(ctx context.Context, req resou
 	plan.ClaimValue = types.StringValue(claim.ClaimValue)
 
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
+	resp.Diagnostics.Append(federatedCredentialClaimResourceIdentity.set(ctx, resp.State, resp.Identity)...)
 }
 
 func (r *FederatedCredentialClaimResource) Delete(ctx context.Context, req resource.DeleteRequest, resp *resource.DeleteResponse) {
@@ -167,7 +174,17 @@ func (r *FederatedCredentialClaimResource) Delete(ctx context.Context, req resou
 	reportDeleteError(&resp.Diagnostics, "deleting federated credential claim", err)
 }
 
+// federatedCredentialClaimResourceIdentity identifies the resource by the parts of its import ID.
+var federatedCredentialClaimResourceIdentity = resourceIdentity{"federated_credential_id", "id"}
+
+func (r *FederatedCredentialClaimResource) IdentitySchema(_ context.Context, _ resource.IdentitySchemaRequest, resp *resource.IdentitySchemaResponse) {
+	federatedCredentialClaimResourceIdentity.schema(resp)
+}
+
 func (r *FederatedCredentialClaimResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
+	if federatedCredentialClaimResourceIdentity.importFromIdentity(ctx, req, resp) {
+		return
+	}
 	idParts := strings.Split(req.ID, ",")
 
 	if len(idParts) != 2 || idParts[0] == "" || idParts[1] == "" {

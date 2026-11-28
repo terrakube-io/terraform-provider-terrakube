@@ -20,6 +20,7 @@ import (
 // Ensure provider defined types fully satisfy framework interfaces.
 var _ resource.Resource = &TeamTokenResource{}
 var _ resource.ResourceWithImportState = &TeamTokenResource{}
+var _ resource.ResourceWithIdentity = &TeamTokenResource{}
 
 type TeamTokenResource struct {
 	client *terrakube.Client
@@ -132,6 +133,7 @@ func (r *TeamTokenResource) Create(ctx context.Context, req resource.CreateReque
 	tflog.Info(ctx, "Team Token Resource Created", map[string]any{"success": true})
 
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
+	resp.Diagnostics.Append(teamTokenResourceIdentity.set(ctx, resp.State, resp.Identity)...)
 }
 
 func (r *TeamTokenResource) Read(ctx context.Context, req resource.ReadRequest, resp *resource.ReadResponse) {
@@ -140,6 +142,9 @@ func (r *TeamTokenResource) Read(ctx context.Context, req resource.ReadRequest, 
 	if resp.Diagnostics.HasError() {
 		return
 	}
+	// Set the identity before anything can remove the resource: the framework rejects a read
+	// that ends without one, also when the resource is gone.
+	resp.Diagnostics.Append(teamTokenResourceIdentity.set(ctx, req.State, resp.Identity)...)
 
 	teamTokens, err := r.client.TeamTokens.List(ctx)
 	if err != nil {
@@ -169,6 +174,7 @@ func (r *TeamTokenResource) Read(ctx context.Context, req resource.ReadRequest, 
 	}
 
 	resp.Diagnostics.Append(resp.State.Set(ctx, &state)...)
+	resp.Diagnostics.Append(teamTokenResourceIdentity.set(ctx, resp.State, resp.Identity)...)
 	if resp.Diagnostics.HasError() {
 		return
 	}
@@ -191,6 +197,16 @@ func (r *TeamTokenResource) Delete(ctx context.Context, req resource.DeleteReque
 	reportDeleteError(&resp.Diagnostics, "deleting team token", err)
 }
 
+// teamTokenResourceIdentity identifies the resource by the parts of its import ID.
+var teamTokenResourceIdentity = resourceIdentity{"id"}
+
+func (r *TeamTokenResource) IdentitySchema(_ context.Context, _ resource.IdentitySchemaRequest, resp *resource.IdentitySchemaResponse) {
+	teamTokenResourceIdentity.schema(resp)
+}
+
 func (r *TeamTokenResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
+	if teamTokenResourceIdentity.importFromIdentity(ctx, req, resp) {
+		return
+	}
 	resource.ImportStatePassthroughID(ctx, path.Root("id"), req, resp)
 }

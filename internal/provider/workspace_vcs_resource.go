@@ -24,6 +24,7 @@ import (
 var (
 	_ resource.Resource                = &WorkspaceVcsResource{}
 	_ resource.ResourceWithImportState = &WorkspaceVcsResource{}
+	_ resource.ResourceWithIdentity    = &WorkspaceVcsResource{}
 )
 
 type WorkspaceVcsResource struct {
@@ -246,6 +247,7 @@ func (r *WorkspaceVcsResource) Create(ctx context.Context, req resource.CreateRe
 
 	tflog.Info(ctx, "Workspace VCS Resource Created", map[string]any{"success": true})
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
+	resp.Diagnostics.Append(workspaceVcsResourceIdentity.set(ctx, resp.State, resp.Identity)...)
 }
 
 func (r *WorkspaceVcsResource) Read(ctx context.Context, req resource.ReadRequest, resp *resource.ReadResponse) {
@@ -254,6 +256,9 @@ func (r *WorkspaceVcsResource) Read(ctx context.Context, req resource.ReadReques
 	if resp.Diagnostics.HasError() {
 		return
 	}
+	// Set the identity before anything can remove the resource: the framework rejects a read
+	// that ends without one, also when the resource is gone.
+	resp.Diagnostics.Append(workspaceVcsResourceIdentity.set(ctx, req.State, resp.Identity)...)
 
 	workspace, err := r.client.Workspaces.Get(ctx, state.OrganizationId.ValueString(), state.ID.ValueString())
 	if terrakube.IsNotFound(err) {
@@ -271,6 +276,7 @@ func (r *WorkspaceVcsResource) Read(ctx context.Context, req resource.ReadReques
 	setWorkspaceVcsRefreshedState(&state, workspace)
 
 	resp.Diagnostics.Append(resp.State.Set(ctx, &state)...)
+	resp.Diagnostics.Append(workspaceVcsResourceIdentity.set(ctx, resp.State, resp.Identity)...)
 }
 
 func (r *WorkspaceVcsResource) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {
@@ -337,6 +343,7 @@ func (r *WorkspaceVcsResource) Update(ctx context.Context, req resource.UpdateRe
 	setWorkspaceVcsRefreshedState(&plan, workspace)
 
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
+	resp.Diagnostics.Append(workspaceVcsResourceIdentity.set(ctx, resp.State, resp.Identity)...)
 }
 
 // Delete marks the workspace as deleted, as the Terrakube UI does, and renames it so the name can
@@ -376,7 +383,17 @@ func (r *WorkspaceVcsResource) Delete(ctx context.Context, req resource.DeleteRe
 	tflog.Info(ctx, "Workspace VCS Resource deleted", map[string]any{"success": true})
 }
 
+// workspaceVcsResourceIdentity identifies the resource by the parts of its import ID.
+var workspaceVcsResourceIdentity = resourceIdentity{"organization_id", "id"}
+
+func (r *WorkspaceVcsResource) IdentitySchema(_ context.Context, _ resource.IdentitySchemaRequest, resp *resource.IdentitySchemaResponse) {
+	workspaceVcsResourceIdentity.schema(resp)
+}
+
 func (r *WorkspaceVcsResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
+	if workspaceVcsResourceIdentity.importFromIdentity(ctx, req, resp) {
+		return
+	}
 	idParts := strings.Split(req.ID, ",")
 
 	if len(idParts) != 2 || idParts[0] == "" || idParts[1] == "" {

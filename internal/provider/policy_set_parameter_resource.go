@@ -18,6 +18,7 @@ import (
 var _ resource.Resource = &PolicySetParameterResource{}
 var _ resource.ResourceWithConfigure = &PolicySetParameterResource{}
 var _ resource.ResourceWithImportState = &PolicySetParameterResource{}
+var _ resource.ResourceWithIdentity = &PolicySetParameterResource{}
 
 type PolicySetParameterResource struct {
 	client *terrakube.Client
@@ -102,6 +103,7 @@ func (r *PolicySetParameterResource) Create(ctx context.Context, req resource.Cr
 
 	setPolicySetParameterState(&plan, parameter)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
+	resp.Diagnostics.Append(policySetParameterResourceIdentity.set(ctx, resp.State, resp.Identity)...)
 }
 
 func (r *PolicySetParameterResource) Read(ctx context.Context, req resource.ReadRequest, resp *resource.ReadResponse) {
@@ -110,6 +112,9 @@ func (r *PolicySetParameterResource) Read(ctx context.Context, req resource.Read
 	if resp.Diagnostics.HasError() {
 		return
 	}
+	// Set the identity before anything can remove the resource: the framework rejects a read
+	// that ends without one, also when the resource is gone.
+	resp.Diagnostics.Append(policySetParameterResourceIdentity.set(ctx, req.State, resp.Identity)...)
 
 	parameter, err := r.client.PolicySetParameters.GetByPolicySet(ctx, state.PolicySetId.ValueString(), state.ID.ValueString())
 	if terrakube.IsNotFound(err) {
@@ -123,6 +128,7 @@ func (r *PolicySetParameterResource) Read(ctx context.Context, req resource.Read
 
 	setPolicySetParameterState(&state, parameter)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &state)...)
+	resp.Diagnostics.Append(policySetParameterResourceIdentity.set(ctx, resp.State, resp.Identity)...)
 }
 
 // Update works from the plan, as it always has: key and value are always sent. Of the prior state
@@ -160,6 +166,7 @@ func (r *PolicySetParameterResource) Update(ctx context.Context, req resource.Up
 	}
 
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
+	resp.Diagnostics.Append(policySetParameterResourceIdentity.set(ctx, resp.State, resp.Identity)...)
 }
 
 func (r *PolicySetParameterResource) Delete(ctx context.Context, req resource.DeleteRequest, resp *resource.DeleteResponse) {
@@ -184,7 +191,17 @@ func setPolicySetParameterState(model *PolicySetParameterResourceModel, paramete
 	model.Description = types.StringPointerValue(parameter.Description)
 }
 
+// policySetParameterResourceIdentity identifies the resource by the parts of its import ID.
+var policySetParameterResourceIdentity = resourceIdentity{"policy_set_id", "id"}
+
+func (r *PolicySetParameterResource) IdentitySchema(_ context.Context, _ resource.IdentitySchemaRequest, resp *resource.IdentitySchemaResponse) {
+	policySetParameterResourceIdentity.schema(resp)
+}
+
 func (r *PolicySetParameterResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
+	if policySetParameterResourceIdentity.importFromIdentity(ctx, req, resp) {
+		return
+	}
 	var idParts []string
 	if strings.Contains(req.ID, "/") {
 		idParts = strings.Split(req.ID, "/")

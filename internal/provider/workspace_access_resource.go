@@ -23,6 +23,7 @@ import (
 // Ensure provider defined types fully satisfy framework interfaces.
 var _ resource.Resource = &WorkspaceAccessResource{}
 var _ resource.ResourceWithImportState = &WorkspaceAccessResource{}
+var _ resource.ResourceWithIdentity = &WorkspaceAccessResource{}
 var _ resource.ResourceWithConfigValidators = &WorkspaceAccessResource{}
 
 type WorkspaceAccessResource struct {
@@ -154,6 +155,7 @@ func (r *WorkspaceAccessResource) Create(ctx context.Context, req resource.Creat
 
 	tflog.Info(ctx, "workspace access Created", map[string]any{"success": true})
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
+	resp.Diagnostics.Append(workspaceAccessResourceIdentity.set(ctx, resp.State, resp.Identity)...)
 }
 
 func (r *WorkspaceAccessResource) Read(ctx context.Context, req resource.ReadRequest, resp *resource.ReadResponse) {
@@ -162,6 +164,9 @@ func (r *WorkspaceAccessResource) Read(ctx context.Context, req resource.ReadReq
 	if resp.Diagnostics.HasError() {
 		return
 	}
+	// Set the identity before anything can remove the resource: the framework rejects a read
+	// that ends without one, also when the resource is gone.
+	resp.Diagnostics.Append(workspaceAccessResourceIdentity.set(ctx, req.State, resp.Identity)...)
 
 	access, err := r.client.WorkspaceAccess.Get(ctx, state.OrganizationId.ValueString(), state.WorkspaceId.ValueString(), state.ID.ValueString())
 	if terrakube.IsNotFound(err) {
@@ -179,6 +184,7 @@ func (r *WorkspaceAccessResource) Read(ctx context.Context, req resource.ReadReq
 	state.ID = types.StringValue(access.ID)
 
 	resp.Diagnostics.Append(resp.State.Set(ctx, &state)...)
+	resp.Diagnostics.Append(workspaceAccessResourceIdentity.set(ctx, resp.State, resp.Identity)...)
 	if resp.Diagnostics.HasError() {
 		return
 	}
@@ -225,6 +231,7 @@ func (r *WorkspaceAccessResource) Update(ctx context.Context, req resource.Updat
 	plan.Name = types.StringValue(access.Name)
 
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
+	resp.Diagnostics.Append(workspaceAccessResourceIdentity.set(ctx, resp.State, resp.Identity)...)
 }
 
 func (r *WorkspaceAccessResource) Delete(ctx context.Context, req resource.DeleteRequest, resp *resource.DeleteResponse) {
@@ -238,7 +245,17 @@ func (r *WorkspaceAccessResource) Delete(ctx context.Context, req resource.Delet
 	reportDeleteError(&resp.Diagnostics, "deleting workspace access", err)
 }
 
+// workspaceAccessResourceIdentity identifies the resource by the parts of its import ID.
+var workspaceAccessResourceIdentity = resourceIdentity{"organization_id", "workspace_id", "id"}
+
+func (r *WorkspaceAccessResource) IdentitySchema(_ context.Context, _ resource.IdentitySchemaRequest, resp *resource.IdentitySchemaResponse) {
+	workspaceAccessResourceIdentity.schema(resp)
+}
+
 func (r *WorkspaceAccessResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
+	if workspaceAccessResourceIdentity.importFromIdentity(ctx, req, resp) {
+		return
+	}
 	idParts := strings.Split(req.ID, ",")
 
 	if len(idParts) != 3 || idParts[0] == "" || idParts[1] == "" || idParts[2] == "" {

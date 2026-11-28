@@ -18,6 +18,7 @@ import (
 // Ensure provider defined types fully satisfy framework interfaces.
 var _ resource.Resource = &WorkspaceVariableResource{}
 var _ resource.ResourceWithImportState = &WorkspaceVariableResource{}
+var _ resource.ResourceWithIdentity = &WorkspaceVariableResource{}
 var _ resource.ResourceWithConfigValidators = &WorkspaceVariableResource{}
 var _ resource.ResourceWithValidateConfig = &WorkspaceVariableResource{}
 
@@ -156,6 +157,7 @@ func (r *WorkspaceVariableResource) Create(ctx context.Context, req resource.Cre
 
 	tflog.Info(ctx, "workspace variable Resource Created", map[string]any{"success": true})
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
+	resp.Diagnostics.Append(workspaceVariableResourceIdentity.set(ctx, resp.State, resp.Identity)...)
 }
 
 func (r *WorkspaceVariableResource) Read(ctx context.Context, req resource.ReadRequest, resp *resource.ReadResponse) {
@@ -164,6 +166,9 @@ func (r *WorkspaceVariableResource) Read(ctx context.Context, req resource.ReadR
 	if resp.Diagnostics.HasError() {
 		return
 	}
+	// Set the identity before anything can remove the resource: the framework rejects a read
+	// that ends without one, also when the resource is gone.
+	resp.Diagnostics.Append(workspaceVariableResourceIdentity.set(ctx, req.State, resp.Identity)...)
 
 	workspaceVariable, err := r.client.Variables.Get(ctx, state.OrganizationId.ValueString(), state.WorkspaceId.ValueString(), state.ID.ValueString())
 	if terrakube.IsNotFound(err) {
@@ -191,6 +196,7 @@ func (r *WorkspaceVariableResource) Read(ctx context.Context, req resource.ReadR
 	state.ID = types.StringValue(workspaceVariable.ID)
 
 	resp.Diagnostics.Append(resp.State.Set(ctx, &state)...)
+	resp.Diagnostics.Append(workspaceVariableResourceIdentity.set(ctx, resp.State, resp.Identity)...)
 }
 
 func (r *WorkspaceVariableResource) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {
@@ -247,6 +253,7 @@ func (r *WorkspaceVariableResource) Update(ctx context.Context, req resource.Upd
 	plan.Hcl = types.BoolValue(workspaceVariable.Hcl)
 
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
+	resp.Diagnostics.Append(workspaceVariableResourceIdentity.set(ctx, resp.State, resp.Identity)...)
 }
 
 func (r *WorkspaceVariableResource) Delete(ctx context.Context, req resource.DeleteRequest, resp *resource.DeleteResponse) {
@@ -260,7 +267,17 @@ func (r *WorkspaceVariableResource) Delete(ctx context.Context, req resource.Del
 	reportDeleteError(&resp.Diagnostics, "deleting workspace variable", err)
 }
 
+// workspaceVariableResourceIdentity identifies the resource by the parts of its import ID.
+var workspaceVariableResourceIdentity = resourceIdentity{"organization_id", "workspace_id", "id"}
+
+func (r *WorkspaceVariableResource) IdentitySchema(_ context.Context, _ resource.IdentitySchemaRequest, resp *resource.IdentitySchemaResponse) {
+	workspaceVariableResourceIdentity.schema(resp)
+}
+
 func (r *WorkspaceVariableResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
+	if workspaceVariableResourceIdentity.importFromIdentity(ctx, req, resp) {
+		return
+	}
 	idParts := strings.Split(req.ID, ",")
 
 	if len(idParts) != 3 || idParts[0] == "" || idParts[1] == "" || idParts[2] == "" {

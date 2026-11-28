@@ -20,6 +20,7 @@ import (
 // Ensure provider defined types fully satisfy framework interfaces.
 var _ resource.Resource = &CollectionItemResource{}
 var _ resource.ResourceWithImportState = &CollectionItemResource{}
+var _ resource.ResourceWithIdentity = &CollectionItemResource{}
 var _ resource.ResourceWithConfigValidators = &CollectionItemResource{}
 var _ resource.ResourceWithValidateConfig = &CollectionItemResource{}
 
@@ -161,6 +162,7 @@ func (r *CollectionItemResource) Create(ctx context.Context, req resource.Create
 
 	tflog.Info(ctx, "collection item Resource Created", map[string]any{"success": true})
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
+	resp.Diagnostics.Append(collectionItemResourceIdentity.set(ctx, resp.State, resp.Identity)...)
 }
 
 func (r *CollectionItemResource) Read(ctx context.Context, req resource.ReadRequest, resp *resource.ReadResponse) {
@@ -169,6 +171,9 @@ func (r *CollectionItemResource) Read(ctx context.Context, req resource.ReadRequ
 	if resp.Diagnostics.HasError() {
 		return
 	}
+	// Set the identity before anything can remove the resource: the framework rejects a read
+	// that ends without one, also when the resource is gone.
+	resp.Diagnostics.Append(collectionItemResourceIdentity.set(ctx, req.State, resp.Identity)...)
 
 	organizationID, collectionID := state.OrganizationId.ValueString(), state.CollectionId.ValueString()
 	collectionItem, err := r.client.CollectionItems.Get(ctx, organizationID, collectionID, state.ID.ValueString())
@@ -213,6 +218,7 @@ func (r *CollectionItemResource) Read(ctx context.Context, req resource.ReadRequ
 	state.ID = types.StringValue(collectionItem.ID)
 
 	resp.Diagnostics.Append(resp.State.Set(ctx, &state)...)
+	resp.Diagnostics.Append(collectionItemResourceIdentity.set(ctx, resp.State, resp.Identity)...)
 }
 
 func (r *CollectionItemResource) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {
@@ -270,6 +276,7 @@ func (r *CollectionItemResource) Update(ctx context.Context, req resource.Update
 	plan.Hcl = types.BoolValue(collectionItem.Hcl)
 
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
+	resp.Diagnostics.Append(collectionItemResourceIdentity.set(ctx, resp.State, resp.Identity)...)
 }
 
 func (r *CollectionItemResource) Delete(ctx context.Context, req resource.DeleteRequest, resp *resource.DeleteResponse) {
@@ -283,7 +290,17 @@ func (r *CollectionItemResource) Delete(ctx context.Context, req resource.Delete
 	reportDeleteError(&resp.Diagnostics, "deleting collection item", err)
 }
 
+// collectionItemResourceIdentity identifies the resource by the parts of its import ID.
+var collectionItemResourceIdentity = resourceIdentity{"organization_id", "collection_id", "id"}
+
+func (r *CollectionItemResource) IdentitySchema(_ context.Context, _ resource.IdentitySchemaRequest, resp *resource.IdentitySchemaResponse) {
+	collectionItemResourceIdentity.schema(resp)
+}
+
 func (r *CollectionItemResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
+	if collectionItemResourceIdentity.importFromIdentity(ctx, req, resp) {
+		return
+	}
 	idParts := strings.Split(req.ID, ",")
 
 	if len(idParts) != 3 || idParts[0] == "" || idParts[1] == "" || idParts[2] == "" {

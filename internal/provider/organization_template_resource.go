@@ -20,6 +20,7 @@ import (
 // Ensure provider defined types fully satisfy framework interfaces.
 var _ resource.Resource = &OrganizationTemplateResource{}
 var _ resource.ResourceWithImportState = &OrganizationTemplateResource{}
+var _ resource.ResourceWithIdentity = &OrganizationTemplateResource{}
 
 type OrganizationTemplateResource struct {
 	client *terrakube.Client
@@ -110,6 +111,7 @@ func (r *OrganizationTemplateResource) Create(ctx context.Context, req resource.
 
 	tflog.Info(ctx, "Organization Template Resource Created", map[string]any{"success": true})
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
+	resp.Diagnostics.Append(organizationTemplateResourceIdentity.set(ctx, resp.State, resp.Identity)...)
 }
 
 func (r *OrganizationTemplateResource) Read(ctx context.Context, req resource.ReadRequest, resp *resource.ReadResponse) {
@@ -118,6 +120,9 @@ func (r *OrganizationTemplateResource) Read(ctx context.Context, req resource.Re
 	if resp.Diagnostics.HasError() {
 		return
 	}
+	// Set the identity before anything can remove the resource: the framework rejects a read
+	// that ends without one, also when the resource is gone.
+	resp.Diagnostics.Append(organizationTemplateResourceIdentity.set(ctx, req.State, resp.Identity)...)
 
 	template, err := r.client.Templates.Get(ctx, state.OrganizationId.ValueString(), state.ID.ValueString())
 	if terrakube.IsNotFound(err) {
@@ -135,6 +140,7 @@ func (r *OrganizationTemplateResource) Read(ctx context.Context, req resource.Re
 	}
 
 	resp.Diagnostics.Append(resp.State.Set(ctx, &state)...)
+	resp.Diagnostics.Append(organizationTemplateResourceIdentity.set(ctx, resp.State, resp.Identity)...)
 }
 
 func (r *OrganizationTemplateResource) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {
@@ -173,6 +179,7 @@ func (r *OrganizationTemplateResource) Update(ctx context.Context, req resource.
 	}
 
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
+	resp.Diagnostics.Append(organizationTemplateResourceIdentity.set(ctx, resp.State, resp.Identity)...)
 }
 
 func (r *OrganizationTemplateResource) Delete(ctx context.Context, req resource.DeleteRequest, resp *resource.DeleteResponse) {
@@ -186,7 +193,17 @@ func (r *OrganizationTemplateResource) Delete(ctx context.Context, req resource.
 	reportDeleteError(&resp.Diagnostics, "deleting organization template", err)
 }
 
+// organizationTemplateResourceIdentity identifies the resource by the parts of its import ID.
+var organizationTemplateResourceIdentity = resourceIdentity{"organization_id", "id"}
+
+func (r *OrganizationTemplateResource) IdentitySchema(_ context.Context, _ resource.IdentitySchemaRequest, resp *resource.IdentitySchemaResponse) {
+	organizationTemplateResourceIdentity.schema(resp)
+}
+
 func (r *OrganizationTemplateResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
+	if organizationTemplateResourceIdentity.importFromIdentity(ctx, req, resp) {
+		return
+	}
 	idParts := strings.Split(req.ID, ",")
 
 	if len(idParts) != 2 || idParts[0] == "" || idParts[1] == "" {

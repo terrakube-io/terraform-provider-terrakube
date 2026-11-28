@@ -19,6 +19,7 @@ import (
 var _ resource.Resource = &PolicyExemptionResource{}
 var _ resource.ResourceWithConfigure = &PolicyExemptionResource{}
 var _ resource.ResourceWithImportState = &PolicyExemptionResource{}
+var _ resource.ResourceWithIdentity = &PolicyExemptionResource{}
 
 type PolicyExemptionResource struct {
 	client *terrakube.Client
@@ -120,6 +121,7 @@ func (r *PolicyExemptionResource) Create(ctx context.Context, req resource.Creat
 
 	setPolicyExemptionState(&plan, exemption)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
+	resp.Diagnostics.Append(policyExemptionResourceIdentity.set(ctx, resp.State, resp.Identity)...)
 }
 
 func (r *PolicyExemptionResource) Read(ctx context.Context, req resource.ReadRequest, resp *resource.ReadResponse) {
@@ -128,6 +130,9 @@ func (r *PolicyExemptionResource) Read(ctx context.Context, req resource.ReadReq
 	if resp.Diagnostics.HasError() {
 		return
 	}
+	// Set the identity before anything can remove the resource: the framework rejects a read
+	// that ends without one, also when the resource is gone.
+	resp.Diagnostics.Append(policyExemptionResourceIdentity.set(ctx, req.State, resp.Identity)...)
 
 	exemption, err := r.client.PolicyExemptions.GetByID(ctx, state.ID.ValueString())
 	if terrakube.IsNotFound(err) {
@@ -142,6 +147,7 @@ func (r *PolicyExemptionResource) Read(ctx context.Context, req resource.ReadReq
 
 	setPolicyExemptionState(&state, exemption)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &state)...)
+	resp.Diagnostics.Append(policyExemptionResourceIdentity.set(ctx, resp.State, resp.Identity)...)
 }
 
 func (r *PolicyExemptionResource) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {
@@ -193,6 +199,7 @@ func (r *PolicyExemptionResource) Update(ctx context.Context, req resource.Updat
 	plan.WorkspaceId, plan.ProjectId = workspaceID, projectID
 	plan.OrganizationId = state.OrganizationId
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
+	resp.Diagnostics.Append(policyExemptionResourceIdentity.set(ctx, resp.State, resp.Identity)...)
 }
 
 func (r *PolicyExemptionResource) Delete(ctx context.Context, req resource.DeleteRequest, resp *resource.DeleteResponse) {
@@ -259,7 +266,17 @@ func expiresAtState(current types.String, expiresAt *time.Time) types.String {
 	return types.StringValue(expiresAt.Format(time.RFC3339Nano))
 }
 
+// policyExemptionResourceIdentity identifies the resource by the parts of its import ID.
+var policyExemptionResourceIdentity = resourceIdentity{"organization_id", "id"}
+
+func (r *PolicyExemptionResource) IdentitySchema(_ context.Context, _ resource.IdentitySchemaRequest, resp *resource.IdentitySchemaResponse) {
+	policyExemptionResourceIdentity.schema(resp)
+}
+
 func (r *PolicyExemptionResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
+	if policyExemptionResourceIdentity.importFromIdentity(ctx, req, resp) {
+		return
+	}
 	idParts := strings.Split(req.ID, ",")
 
 	if len(idParts) == 2 {

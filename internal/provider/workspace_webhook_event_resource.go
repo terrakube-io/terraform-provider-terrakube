@@ -24,6 +24,7 @@ import (
 // Ensure provider defined types fully satisfy framework interfaces.
 var _ resource.Resource = &WorkspaceWebhookEventResource{}
 var _ resource.ResourceWithImportState = &WorkspaceWebhookEventResource{}
+var _ resource.ResourceWithIdentity = &WorkspaceWebhookEventResource{}
 
 type WorkspaceWebhookEventResource struct {
 	client *terrakube.Client
@@ -229,6 +230,7 @@ func (r *WorkspaceWebhookEventResource) Create(ctx context.Context, req resource
 	tflog.Info(ctx, "Workspace Webhook Event Resource Created", map[string]any{"success": true})
 
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
+	resp.Diagnostics.Append(workspaceWebhookEventResourceIdentity.set(ctx, resp.State, resp.Identity)...)
 }
 
 func (r *WorkspaceWebhookEventResource) Delete(ctx context.Context, req resource.DeleteRequest, resp *resource.DeleteResponse) {
@@ -307,6 +309,9 @@ func (r *WorkspaceWebhookEventResource) Read(ctx context.Context, req resource.R
 	if resp.Diagnostics.HasError() {
 		return
 	}
+	// Set the identity before anything can remove the resource: the framework rejects a read
+	// that ends without one, also when the resource is gone.
+	resp.Diagnostics.Append(workspaceWebhookEventResourceIdentity.set(ctx, req.State, resp.Identity)...)
 
 	event, err := r.client.WebhookEvents.GetByID(ctx, state.ID.ValueString())
 	if terrakube.IsNotFound(err) {
@@ -318,17 +323,18 @@ func (r *WorkspaceWebhookEventResource) Read(ctx context.Context, req resource.R
 		return
 	}
 
-	webhookID := ""
+	// webhook_id is part of the identity, so a response without the webhook relationship keeps
+	// the value from state instead of clearing it.
 	if event.Webhook != nil {
-		webhookID = event.Webhook.ID
+		state.WebhookId = types.StringValue(event.Webhook.ID)
 	}
-	state.WebhookId = types.StringValue(webhookID)
 	resp.Diagnostics.Append(webhookEventToModel(ctx, event, &state)...)
 	if resp.Diagnostics.HasError() {
 		return
 	}
 
 	resp.Diagnostics.Append(resp.State.Set(ctx, &state)...)
+	resp.Diagnostics.Append(workspaceWebhookEventResourceIdentity.set(ctx, resp.State, resp.Identity)...)
 	if resp.Diagnostics.HasError() {
 		return
 	}
@@ -458,9 +464,20 @@ func (r *WorkspaceWebhookEventResource) Update(ctx context.Context, req resource
 	}
 
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
+	resp.Diagnostics.Append(workspaceWebhookEventResourceIdentity.set(ctx, resp.State, resp.Identity)...)
+}
+
+// workspaceWebhookEventResourceIdentity identifies the resource by the parts of its import ID.
+var workspaceWebhookEventResourceIdentity = resourceIdentity{"webhook_id", "id"}
+
+func (r *WorkspaceWebhookEventResource) IdentitySchema(_ context.Context, _ resource.IdentitySchemaRequest, resp *resource.IdentitySchemaResponse) {
+	workspaceWebhookEventResourceIdentity.schema(resp)
 }
 
 func (r *WorkspaceWebhookEventResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
+	if workspaceWebhookEventResourceIdentity.importFromIdentity(ctx, req, resp) {
+		return
+	}
 	idParts := strings.Split(req.ID, ",")
 
 	if len(idParts) != 2 || idParts[0] == "" || idParts[1] == "" {

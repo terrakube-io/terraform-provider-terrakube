@@ -18,6 +18,7 @@ import (
 // Ensure provider defined types fully satisfy framework interfaces.
 var _ resource.Resource = &CollectionReferenceResource{}
 var _ resource.ResourceWithImportState = &CollectionReferenceResource{}
+var _ resource.ResourceWithIdentity = &CollectionReferenceResource{}
 
 type CollectionReferenceResource struct {
 	client *terrakube.Client
@@ -108,6 +109,7 @@ func (r *CollectionReferenceResource) Create(ctx context.Context, req resource.C
 
 	tflog.Info(ctx, "collection reference Resource Created", map[string]any{"success": true})
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
+	resp.Diagnostics.Append(collectionReferenceResourceIdentity.set(ctx, resp.State, resp.Identity)...)
 }
 
 func (r *CollectionReferenceResource) Read(ctx context.Context, req resource.ReadRequest, resp *resource.ReadResponse) {
@@ -116,6 +118,9 @@ func (r *CollectionReferenceResource) Read(ctx context.Context, req resource.Rea
 	if resp.Diagnostics.HasError() {
 		return
 	}
+	// Set the identity before anything can remove the resource: the framework rejects a read
+	// that ends without one, also when the resource is gone.
+	resp.Diagnostics.Append(collectionReferenceResourceIdentity.set(ctx, req.State, resp.Identity)...)
 
 	collectionReference, err := r.client.CollectionReferences.Get(ctx, state.ID.ValueString())
 	if terrakube.IsNotFound(err) {
@@ -142,6 +147,7 @@ func (r *CollectionReferenceResource) Read(ctx context.Context, req resource.Rea
 	state.ID = types.StringValue(collectionReference.ID)
 
 	resp.Diagnostics.Append(resp.State.Set(ctx, &state)...)
+	resp.Diagnostics.Append(collectionReferenceResourceIdentity.set(ctx, resp.State, resp.Identity)...)
 }
 
 func (r *CollectionReferenceResource) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {
@@ -186,6 +192,7 @@ func (r *CollectionReferenceResource) Update(ctx context.Context, req resource.U
 	}
 
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
+	resp.Diagnostics.Append(collectionReferenceResourceIdentity.set(ctx, resp.State, resp.Identity)...)
 }
 
 func (r *CollectionReferenceResource) Delete(ctx context.Context, req resource.DeleteRequest, resp *resource.DeleteResponse) {
@@ -199,7 +206,18 @@ func (r *CollectionReferenceResource) Delete(ctx context.Context, req resource.D
 	reportDeleteError(&resp.Diagnostics, "deleting collection reference", err)
 }
 
+// collectionReferenceResourceIdentity identifies the reference. A superuser can point it at
+// another workspace or collection, so those are not part of it; Read reads them back by ID.
+var collectionReferenceResourceIdentity = resourceIdentity{"organization_id", "id"}
+
+func (r *CollectionReferenceResource) IdentitySchema(_ context.Context, _ resource.IdentitySchemaRequest, resp *resource.IdentitySchemaResponse) {
+	collectionReferenceResourceIdentity.schema(resp)
+}
+
 func (r *CollectionReferenceResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
+	if collectionReferenceResourceIdentity.importFromIdentity(ctx, req, resp) {
+		return
+	}
 	idParts := strings.Split(req.ID, ",")
 
 	if len(idParts) != 3 || idParts[0] == "" || idParts[1] == "" || idParts[2] == "" {

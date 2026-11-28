@@ -18,6 +18,7 @@ import (
 var _ resource.Resource = &PolicyAttachmentResource{}
 var _ resource.ResourceWithConfigure = &PolicyAttachmentResource{}
 var _ resource.ResourceWithImportState = &PolicyAttachmentResource{}
+var _ resource.ResourceWithIdentity = &PolicyAttachmentResource{}
 
 type PolicyAttachmentResource struct {
 	client *terrakube.Client
@@ -135,6 +136,7 @@ func (r *PolicyAttachmentResource) Create(ctx context.Context, req resource.Crea
 
 	setPolicyAttachmentState(&plan, attachment)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
+	resp.Diagnostics.Append(policyAttachmentResourceIdentity.set(ctx, resp.State, resp.Identity)...)
 }
 
 func (r *PolicyAttachmentResource) Read(ctx context.Context, req resource.ReadRequest, resp *resource.ReadResponse) {
@@ -143,6 +145,9 @@ func (r *PolicyAttachmentResource) Read(ctx context.Context, req resource.ReadRe
 	if resp.Diagnostics.HasError() {
 		return
 	}
+	// Set the identity before anything can remove the resource: the framework rejects a read
+	// that ends without one, also when the resource is gone.
+	resp.Diagnostics.Append(policyAttachmentResourceIdentity.set(ctx, req.State, resp.Identity)...)
 
 	attachment, err := r.client.PolicyAttachments.GetByPolicySet(ctx, state.PolicySetId.ValueString(), state.ID.ValueString())
 	if terrakube.IsNotFound(err) {
@@ -157,6 +162,7 @@ func (r *PolicyAttachmentResource) Read(ctx context.Context, req resource.ReadRe
 
 	setPolicyAttachmentState(&state, attachment)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &state)...)
+	resp.Diagnostics.Append(policyAttachmentResourceIdentity.set(ctx, resp.State, resp.Identity)...)
 }
 
 func (r *PolicyAttachmentResource) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {
@@ -192,7 +198,17 @@ func setPolicyAttachmentState(model *PolicyAttachmentResourceModel, attachment *
 	}
 }
 
+// policyAttachmentResourceIdentity identifies the resource by the parts of its import ID.
+var policyAttachmentResourceIdentity = resourceIdentity{"policy_set_id", "id"}
+
+func (r *PolicyAttachmentResource) IdentitySchema(_ context.Context, _ resource.IdentitySchemaRequest, resp *resource.IdentitySchemaResponse) {
+	policyAttachmentResourceIdentity.schema(resp)
+}
+
 func (r *PolicyAttachmentResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
+	if policyAttachmentResourceIdentity.importFromIdentity(ctx, req, resp) {
+		return
+	}
 	idParts := strings.Split(req.ID, ",")
 
 	if len(idParts) != 2 || idParts[0] == "" || idParts[1] == "" {

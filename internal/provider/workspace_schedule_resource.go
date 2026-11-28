@@ -20,6 +20,7 @@ import (
 // Ensure provider defined types fully satisfy framework interfaces.
 var _ resource.Resource = &WorkspaceScheduleResource{}
 var _ resource.ResourceWithImportState = &WorkspaceScheduleResource{}
+var _ resource.ResourceWithIdentity = &WorkspaceScheduleResource{}
 
 type WorkspaceScheduleResource struct {
 	client *terrakube.Client
@@ -97,6 +98,7 @@ func (r *WorkspaceScheduleResource) Create(ctx context.Context, req resource.Cre
 
 	tflog.Info(ctx, "workspace schedule Resource Created", map[string]any{"success": true})
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
+	resp.Diagnostics.Append(workspaceScheduleResourceIdentity.set(ctx, resp.State, resp.Identity)...)
 }
 
 func (r *WorkspaceScheduleResource) Read(ctx context.Context, req resource.ReadRequest, resp *resource.ReadResponse) {
@@ -105,6 +107,9 @@ func (r *WorkspaceScheduleResource) Read(ctx context.Context, req resource.ReadR
 	if resp.Diagnostics.HasError() {
 		return
 	}
+	// Set the identity before anything can remove the resource: the framework rejects a read
+	// that ends without one, also when the resource is gone.
+	resp.Diagnostics.Append(workspaceScheduleResourceIdentity.set(ctx, req.State, resp.Identity)...)
 
 	workspaceSchedule, err := r.client.WorkspaceSchedules.Get(ctx, state.WorkspaceId.ValueString(), state.ID.ValueString())
 	if terrakube.IsNotFound(err) {
@@ -122,6 +127,7 @@ func (r *WorkspaceScheduleResource) Read(ctx context.Context, req resource.ReadR
 	state.TemplateId = types.StringValue(workspaceSchedule.TemplateID)
 
 	resp.Diagnostics.Append(resp.State.Set(ctx, &state)...)
+	resp.Diagnostics.Append(workspaceScheduleResourceIdentity.set(ctx, resp.State, resp.Identity)...)
 }
 
 func (r *WorkspaceScheduleResource) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {
@@ -157,6 +163,7 @@ func (r *WorkspaceScheduleResource) Update(ctx context.Context, req resource.Upd
 	plan.TemplateId = types.StringValue(workspaceSchedule.TemplateID)
 
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
+	resp.Diagnostics.Append(workspaceScheduleResourceIdentity.set(ctx, resp.State, resp.Identity)...)
 }
 
 func (r *WorkspaceScheduleResource) Delete(ctx context.Context, req resource.DeleteRequest, resp *resource.DeleteResponse) {
@@ -170,7 +177,17 @@ func (r *WorkspaceScheduleResource) Delete(ctx context.Context, req resource.Del
 	reportDeleteError(&resp.Diagnostics, "deleting workspace schedule", err)
 }
 
+// workspaceScheduleResourceIdentity identifies the resource by the parts of its import ID.
+var workspaceScheduleResourceIdentity = resourceIdentity{"workspace_id", "id"}
+
+func (r *WorkspaceScheduleResource) IdentitySchema(_ context.Context, _ resource.IdentitySchemaRequest, resp *resource.IdentitySchemaResponse) {
+	workspaceScheduleResourceIdentity.schema(resp)
+}
+
 func (r *WorkspaceScheduleResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
+	if workspaceScheduleResourceIdentity.importFromIdentity(ctx, req, resp) {
+		return
+	}
 	// Read only needs the workspace and the schedule id.
 	idParts := strings.Split(req.ID, ",")
 

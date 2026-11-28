@@ -18,6 +18,7 @@ import (
 // Ensure provider defined types fully satisfy framework interfaces.
 var _ resource.Resource = &OrganizationTagResource{}
 var _ resource.ResourceWithImportState = &OrganizationTagResource{}
+var _ resource.ResourceWithIdentity = &OrganizationTagResource{}
 
 type OrganizationTagResource struct {
 	client *terrakube.Client
@@ -87,6 +88,7 @@ func (r *OrganizationTagResource) Create(ctx context.Context, req resource.Creat
 
 	tflog.Info(ctx, "Organization Tag Resource Created", map[string]any{"success": true})
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
+	resp.Diagnostics.Append(organizationTagResourceIdentity.set(ctx, resp.State, resp.Identity)...)
 }
 
 func (r *OrganizationTagResource) Read(ctx context.Context, req resource.ReadRequest, resp *resource.ReadResponse) {
@@ -95,6 +97,9 @@ func (r *OrganizationTagResource) Read(ctx context.Context, req resource.ReadReq
 	if resp.Diagnostics.HasError() {
 		return
 	}
+	// Set the identity before anything can remove the resource: the framework rejects a read
+	// that ends without one, also when the resource is gone.
+	resp.Diagnostics.Append(organizationTagResourceIdentity.set(ctx, req.State, resp.Identity)...)
 
 	tag, err := r.client.Tags.Get(ctx, state.OrganizationId.ValueString(), state.ID.ValueString())
 	if terrakube.IsNotFound(err) {
@@ -110,6 +115,7 @@ func (r *OrganizationTagResource) Read(ctx context.Context, req resource.ReadReq
 	state.Name = types.StringValue(tag.Name)
 
 	resp.Diagnostics.Append(resp.State.Set(ctx, &state)...)
+	resp.Diagnostics.Append(organizationTagResourceIdentity.set(ctx, resp.State, resp.Identity)...)
 }
 
 func (r *OrganizationTagResource) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {
@@ -143,6 +149,7 @@ func (r *OrganizationTagResource) Update(ctx context.Context, req resource.Updat
 	plan.Name = types.StringValue(tag.Name)
 
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
+	resp.Diagnostics.Append(organizationTagResourceIdentity.set(ctx, resp.State, resp.Identity)...)
 }
 
 func (r *OrganizationTagResource) Delete(ctx context.Context, req resource.DeleteRequest, resp *resource.DeleteResponse) {
@@ -156,7 +163,17 @@ func (r *OrganizationTagResource) Delete(ctx context.Context, req resource.Delet
 	reportDeleteError(&resp.Diagnostics, "deleting organization tag", err)
 }
 
+// organizationTagResourceIdentity identifies the resource by the parts of its import ID.
+var organizationTagResourceIdentity = resourceIdentity{"organization_id", "id"}
+
+func (r *OrganizationTagResource) IdentitySchema(_ context.Context, _ resource.IdentitySchemaRequest, resp *resource.IdentitySchemaResponse) {
+	organizationTagResourceIdentity.schema(resp)
+}
+
 func (r *OrganizationTagResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
+	if organizationTagResourceIdentity.importFromIdentity(ctx, req, resp) {
+		return
+	}
 	idParts := strings.Split(req.ID, ",")
 
 	if len(idParts) != 2 || idParts[0] == "" || idParts[1] == "" {

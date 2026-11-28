@@ -22,6 +22,7 @@ import (
 
 var _ resource.Resource = &SshResource{}
 var _ resource.ResourceWithImportState = &SshResource{}
+var _ resource.ResourceWithIdentity = &SshResource{}
 var _ resource.ResourceWithConfigValidators = &SshResource{}
 
 type SshResource struct {
@@ -132,6 +133,7 @@ func (r *SshResource) Create(ctx context.Context, req resource.CreateRequest, re
 
 	tflog.Info(ctx, "Ssh Key Resource Created", map[string]any{"success": true})
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
+	resp.Diagnostics.Append(sshResourceIdentity.set(ctx, resp.State, resp.Identity)...)
 }
 
 func (r *SshResource) Read(ctx context.Context, req resource.ReadRequest, resp *resource.ReadResponse) {
@@ -140,6 +142,9 @@ func (r *SshResource) Read(ctx context.Context, req resource.ReadRequest, resp *
 	if resp.Diagnostics.HasError() {
 		return
 	}
+	// Set the identity before anything can remove the resource: the framework rejects a read
+	// that ends without one, also when the resource is gone.
+	resp.Diagnostics.Append(sshResourceIdentity.set(ctx, req.State, resp.Identity)...)
 
 	sshKey, err := r.client.SSH.Get(ctx, state.OrganizationId.ValueString(), state.ID.ValueString())
 	if terrakube.IsNotFound(err) {
@@ -160,6 +165,7 @@ func (r *SshResource) Read(ctx context.Context, req resource.ReadRequest, resp *
 	state.ID = types.StringValue(sshKey.ID)
 
 	resp.Diagnostics.Append(resp.State.Set(ctx, &state)...)
+	resp.Diagnostics.Append(sshResourceIdentity.set(ctx, resp.State, resp.Identity)...)
 }
 
 func (r *SshResource) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {
@@ -206,6 +212,7 @@ func (r *SshResource) Update(ctx context.Context, req resource.UpdateRequest, re
 	plan.SshType = types.StringValue(sshKey.SSHType)
 
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
+	resp.Diagnostics.Append(sshResourceIdentity.set(ctx, resp.State, resp.Identity)...)
 }
 
 func (r *SshResource) Delete(ctx context.Context, req resource.DeleteRequest, resp *resource.DeleteResponse) {
@@ -228,7 +235,17 @@ func (r *SshResource) ConfigValidators(_ context.Context) []resource.ConfigValid
 	}
 }
 
+// sshResourceIdentity identifies the resource by the parts of its import ID.
+var sshResourceIdentity = resourceIdentity{"organization_id", "id"}
+
+func (r *SshResource) IdentitySchema(_ context.Context, _ resource.IdentitySchemaRequest, resp *resource.IdentitySchemaResponse) {
+	sshResourceIdentity.schema(resp)
+}
+
 func (r *SshResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
+	if sshResourceIdentity.importFromIdentity(ctx, req, resp) {
+		return
+	}
 	idParts := strings.Split(req.ID, ",")
 
 	if len(idParts) != 2 || idParts[0] == "" || idParts[1] == "" {

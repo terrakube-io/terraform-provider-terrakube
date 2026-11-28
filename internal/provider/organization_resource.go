@@ -17,6 +17,7 @@ import (
 // Ensure provider defined types fully satisfy framework interfaces.
 var _ resource.Resource = &OrganizationResource{}
 var _ resource.ResourceWithImportState = &OrganizationResource{}
+var _ resource.ResourceWithIdentity = &OrganizationResource{}
 
 type OrganizationResource struct {
 	client *terrakube.Client
@@ -98,6 +99,7 @@ func (r *OrganizationResource) Create(ctx context.Context, req resource.CreateRe
 
 	tflog.Info(ctx, "Organization Resource Created", map[string]any{"success": true})
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
+	resp.Diagnostics.Append(organizationResourceIdentity.set(ctx, resp.State, resp.Identity)...)
 }
 
 func (r *OrganizationResource) Read(ctx context.Context, req resource.ReadRequest, resp *resource.ReadResponse) {
@@ -106,6 +108,9 @@ func (r *OrganizationResource) Read(ctx context.Context, req resource.ReadReques
 	if resp.Diagnostics.HasError() {
 		return
 	}
+	// Set the identity before anything can remove the resource: the framework rejects a read
+	// that ends without one, also when the resource is gone.
+	resp.Diagnostics.Append(organizationResourceIdentity.set(ctx, req.State, resp.Identity)...)
 
 	organization, err := r.client.Organizations.Get(ctx, state.ID.ValueString())
 	if terrakube.IsNotFound(err) {
@@ -122,6 +127,7 @@ func (r *OrganizationResource) Read(ctx context.Context, req resource.ReadReques
 	setOrganizationState(&state, organization)
 
 	resp.Diagnostics.Append(resp.State.Set(ctx, &state)...)
+	resp.Diagnostics.Append(organizationResourceIdentity.set(ctx, resp.State, resp.Identity)...)
 }
 
 func (r *OrganizationResource) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {
@@ -158,6 +164,7 @@ func (r *OrganizationResource) Update(ctx context.Context, req resource.UpdateRe
 	setOrganizationState(&plan, organization)
 
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
+	resp.Diagnostics.Append(organizationResourceIdentity.set(ctx, resp.State, resp.Identity)...)
 }
 
 // Delete disables the organization, since Terrakube cannot delete one, and renames it so the
@@ -188,7 +195,17 @@ func (r *OrganizationResource) Delete(ctx context.Context, req resource.DeleteRe
 	}
 }
 
+// organizationResourceIdentity identifies the resource by the parts of its import ID.
+var organizationResourceIdentity = resourceIdentity{"id"}
+
+func (r *OrganizationResource) IdentitySchema(_ context.Context, _ resource.IdentitySchemaRequest, resp *resource.IdentitySchemaResponse) {
+	organizationResourceIdentity.schema(resp)
+}
+
 func (r *OrganizationResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
+	if organizationResourceIdentity.importFromIdentity(ctx, req, resp) {
+		return
+	}
 	resource.ImportStatePassthroughID(ctx, path.Root("id"), req, resp)
 }
 

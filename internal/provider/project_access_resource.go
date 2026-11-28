@@ -23,6 +23,7 @@ import (
 // Ensure provider defined types fully satisfy framework interfaces.
 var _ resource.Resource = &ProjectAccessResource{}
 var _ resource.ResourceWithImportState = &ProjectAccessResource{}
+var _ resource.ResourceWithIdentity = &ProjectAccessResource{}
 var _ resource.ResourceWithConfigValidators = &ProjectAccessResource{}
 
 type ProjectAccessResource struct {
@@ -154,6 +155,7 @@ func (r *ProjectAccessResource) Create(ctx context.Context, req resource.CreateR
 
 	tflog.Info(ctx, "project access Created", map[string]any{"success": true})
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
+	resp.Diagnostics.Append(projectAccessResourceIdentity.set(ctx, resp.State, resp.Identity)...)
 }
 
 func (r *ProjectAccessResource) Read(ctx context.Context, req resource.ReadRequest, resp *resource.ReadResponse) {
@@ -162,6 +164,9 @@ func (r *ProjectAccessResource) Read(ctx context.Context, req resource.ReadReque
 	if resp.Diagnostics.HasError() {
 		return
 	}
+	// Set the identity before anything can remove the resource: the framework rejects a read
+	// that ends without one, also when the resource is gone.
+	resp.Diagnostics.Append(projectAccessResourceIdentity.set(ctx, req.State, resp.Identity)...)
 
 	access, err := r.client.ProjectAccess.Get(ctx, state.OrganizationId.ValueString(), state.ProjectId.ValueString(), state.ID.ValueString())
 	if terrakube.IsNotFound(err) {
@@ -179,6 +184,7 @@ func (r *ProjectAccessResource) Read(ctx context.Context, req resource.ReadReque
 	state.ID = types.StringValue(access.ID)
 
 	resp.Diagnostics.Append(resp.State.Set(ctx, &state)...)
+	resp.Diagnostics.Append(projectAccessResourceIdentity.set(ctx, resp.State, resp.Identity)...)
 	if resp.Diagnostics.HasError() {
 		return
 	}
@@ -225,6 +231,7 @@ func (r *ProjectAccessResource) Update(ctx context.Context, req resource.UpdateR
 	plan.Name = types.StringValue(access.Name)
 
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
+	resp.Diagnostics.Append(projectAccessResourceIdentity.set(ctx, resp.State, resp.Identity)...)
 }
 
 func (r *ProjectAccessResource) Delete(ctx context.Context, req resource.DeleteRequest, resp *resource.DeleteResponse) {
@@ -238,7 +245,17 @@ func (r *ProjectAccessResource) Delete(ctx context.Context, req resource.DeleteR
 	reportDeleteError(&resp.Diagnostics, "deleting project access", err)
 }
 
+// projectAccessResourceIdentity identifies the resource by the parts of its import ID.
+var projectAccessResourceIdentity = resourceIdentity{"organization_id", "project_id", "id"}
+
+func (r *ProjectAccessResource) IdentitySchema(_ context.Context, _ resource.IdentitySchemaRequest, resp *resource.IdentitySchemaResponse) {
+	projectAccessResourceIdentity.schema(resp)
+}
+
 func (r *ProjectAccessResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
+	if projectAccessResourceIdentity.importFromIdentity(ctx, req, resp) {
+		return
+	}
 	idParts := strings.Split(req.ID, ",")
 
 	if len(idParts) != 3 || idParts[0] == "" || idParts[1] == "" || idParts[2] == "" {

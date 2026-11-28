@@ -22,6 +22,7 @@ import (
 var _ resource.Resource = &PolicySetResource{}
 var _ resource.ResourceWithConfigure = &PolicySetResource{}
 var _ resource.ResourceWithImportState = &PolicySetResource{}
+var _ resource.ResourceWithIdentity = &PolicySetResource{}
 
 type PolicySetResource struct {
 	client *terrakube.Client
@@ -168,6 +169,7 @@ func (r *PolicySetResource) Create(ctx context.Context, req resource.CreateReque
 
 	setPolicySetState(&plan, policySet)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
+	resp.Diagnostics.Append(policySetResourceIdentity.set(ctx, resp.State, resp.Identity)...)
 }
 
 func (r *PolicySetResource) Read(ctx context.Context, req resource.ReadRequest, resp *resource.ReadResponse) {
@@ -176,6 +178,9 @@ func (r *PolicySetResource) Read(ctx context.Context, req resource.ReadRequest, 
 	if resp.Diagnostics.HasError() {
 		return
 	}
+	// Set the identity before anything can remove the resource: the framework rejects a read
+	// that ends without one, also when the resource is gone.
+	resp.Diagnostics.Append(policySetResourceIdentity.set(ctx, req.State, resp.Identity)...)
 
 	policySet, err := r.client.PolicySets.GetByID(ctx, state.ID.ValueString())
 	if terrakube.IsNotFound(err) {
@@ -190,6 +195,7 @@ func (r *PolicySetResource) Read(ctx context.Context, req resource.ReadRequest, 
 
 	setPolicySetState(&state, policySet)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &state)...)
+	resp.Diagnostics.Append(policySetResourceIdentity.set(ctx, resp.State, resp.Identity)...)
 }
 
 func (r *PolicySetResource) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {
@@ -257,6 +263,7 @@ func (r *PolicySetResource) Update(ctx context.Context, req resource.UpdateReque
 	}
 	plan.OrganizationId = state.OrganizationId
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
+	resp.Diagnostics.Append(policySetResourceIdentity.set(ctx, resp.State, resp.Identity)...)
 }
 
 func (r *PolicySetResource) Delete(ctx context.Context, req resource.DeleteRequest, resp *resource.DeleteResponse) {
@@ -351,7 +358,17 @@ func upperString(value types.String) types.String {
 	return types.StringValue(strings.ToUpper(value.ValueString()))
 }
 
+// policySetResourceIdentity identifies the resource by the parts of its import ID.
+var policySetResourceIdentity = resourceIdentity{"organization_id", "id"}
+
+func (r *PolicySetResource) IdentitySchema(_ context.Context, _ resource.IdentitySchemaRequest, resp *resource.IdentitySchemaResponse) {
+	policySetResourceIdentity.schema(resp)
+}
+
 func (r *PolicySetResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
+	if policySetResourceIdentity.importFromIdentity(ctx, req, resp) {
+		return
+	}
 	idParts := strings.Split(req.ID, ",")
 
 	if len(idParts) == 2 {

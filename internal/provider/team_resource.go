@@ -23,6 +23,7 @@ import (
 // Ensure provider defined types fully satisfy framework interfaces.
 var _ resource.Resource = &TeamResource{}
 var _ resource.ResourceWithImportState = &TeamResource{}
+var _ resource.ResourceWithIdentity = &TeamResource{}
 var _ resource.ResourceWithConfigValidators = &TeamResource{}
 
 type TeamResource struct {
@@ -199,6 +200,7 @@ func (r *TeamResource) Create(ctx context.Context, req resource.CreateRequest, r
 
 	tflog.Info(ctx, "Team Resource Created", map[string]any{"success": true})
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
+	resp.Diagnostics.Append(teamResourceIdentity.set(ctx, resp.State, resp.Identity)...)
 }
 
 func (r *TeamResource) Read(ctx context.Context, req resource.ReadRequest, resp *resource.ReadResponse) {
@@ -207,6 +209,9 @@ func (r *TeamResource) Read(ctx context.Context, req resource.ReadRequest, resp 
 	if resp.Diagnostics.HasError() {
 		return
 	}
+	// Set the identity before anything can remove the resource: the framework rejects a read
+	// that ends without one, also when the resource is gone.
+	resp.Diagnostics.Append(teamResourceIdentity.set(ctx, req.State, resp.Identity)...)
 
 	team, err := r.client.Teams.Get(ctx, state.OrganizationId.ValueString(), state.ID.ValueString())
 	if terrakube.IsNotFound(err) {
@@ -222,6 +227,7 @@ func (r *TeamResource) Read(ctx context.Context, req resource.ReadRequest, resp 
 	setTeamState(&state, team)
 
 	resp.Diagnostics.Append(resp.State.Set(ctx, &state)...)
+	resp.Diagnostics.Append(teamResourceIdentity.set(ctx, resp.State, resp.Identity)...)
 	if resp.Diagnostics.HasError() {
 		return
 	}
@@ -267,6 +273,7 @@ func (r *TeamResource) Update(ctx context.Context, req resource.UpdateRequest, r
 	setTeamState(&plan, team)
 
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
+	resp.Diagnostics.Append(teamResourceIdentity.set(ctx, resp.State, resp.Identity)...)
 }
 
 func (r *TeamResource) Delete(ctx context.Context, req resource.DeleteRequest, resp *resource.DeleteResponse) {
@@ -321,7 +328,17 @@ func setTeamState(model *TeamResourceModel, team *terrakube.Team) {
 	model.ManagePolicies = types.BoolPointerValue(team.ManagePolicies)
 }
 
+// teamResourceIdentity identifies the resource by the parts of its import ID.
+var teamResourceIdentity = resourceIdentity{"organization_id", "id"}
+
+func (r *TeamResource) IdentitySchema(_ context.Context, _ resource.IdentitySchemaRequest, resp *resource.IdentitySchemaResponse) {
+	teamResourceIdentity.schema(resp)
+}
+
 func (r *TeamResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
+	if teamResourceIdentity.importFromIdentity(ctx, req, resp) {
+		return
+	}
 	idParts := strings.Split(req.ID, ",")
 
 	if len(idParts) != 2 || idParts[0] == "" || idParts[1] == "" {
