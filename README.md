@@ -13,6 +13,7 @@ organizations, workspaces, variables, teams, VCS and SSH connections, modules, p
 ## Requirements
 
 - Terraform 1.0 or later, or OpenTofu. Write-only arguments (`*_wo`) need 1.11 or later of either.
+  Ephemeral resources need Terraform 1.10 or OpenTofu 1.11 or later.
 - A Terrakube API and an access token. See [API tokens](https://docs.terrakube.io/user-guide/organizations/api-tokens).
 
 ## Usage

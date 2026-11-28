@@ -14,6 +14,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/tfsdk"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/hashicorp/terraform-plugin-go/tftypes"
+	terrakube "github.com/terrakube-io/terrakube-go"
 )
 
 const outputTestState = `{"values":{"outputs":{
@@ -68,9 +69,9 @@ func historiesJSON(serverURL string, files ...string) string {
 	return `{"data":[` + strings.Join(items, ",") + `]}`
 }
 
-func (h *outputHarness) read() *datasource.ReadResponse {
+// client starts the harness server and returns a client for it.
+func (h *outputHarness) client() *terrakube.Client {
 	h.t.Helper()
-	ctx := context.Background()
 	var serverURL string
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		h.paths = append(h.paths, r.URL.Path)
@@ -114,8 +115,13 @@ func (h *outputHarness) read() *datasource.ReadResponse {
 	}))
 	h.t.Cleanup(server.Close)
 	serverURL = server.URL
+	return newTestClient(server.Client(), server.URL)
+}
 
-	d := &OutputDataSource{client: newTestClient(server.Client(), server.URL)}
+func (h *outputHarness) read() *datasource.ReadResponse {
+	h.t.Helper()
+	ctx := context.Background()
+	d := &OutputDataSource{client: h.client()}
 	var schemaResp datasource.SchemaResponse
 	d.Schema(ctx, datasource.SchemaRequest{}, &schemaResp)
 	objType, ok := schemaResp.Schema.Type().TerraformType(ctx).(tftypes.Object)
