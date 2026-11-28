@@ -59,8 +59,9 @@ func (r *SshResource) Schema(ctx context.Context, req resource.SchemaRequest, re
 				},
 			},
 			"organization_id": schema.StringAttribute{
-				Required:    true,
-				Description: "Terrakube organization ID",
+				Required:      true,
+				Description:   "Terrakube organization ID. Changing this forces a new resource.",
+				PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()},
 			},
 			"name": schema.StringAttribute{
 				Optional:    true,

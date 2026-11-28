@@ -58,7 +58,7 @@ resource "terrakube_vcs" "vcs_wo" {
 - `client_id` (String) The client ID or GitHub Application ID for the VCS connection
 - `description` (String) The description of the VCS connection
 - `name` (String) The name of the VCS connection
-- `organization_id` (String) Terrakube organization id
+- `organization_id` (String) Terrakube organization id. Changing this forces a new resource.
 
 ### Optional
 

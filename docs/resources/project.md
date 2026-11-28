@@ -30,7 +30,7 @@ resource "terrakube_project" "project" {
 ### Required
 
 - `name` (String) Project name, unique within the organization
-- `organization_id` (String) Terrakube organization id
+- `organization_id` (String) Terrakube organization id. Changing this forces a new resource.
 
 ### Optional
 

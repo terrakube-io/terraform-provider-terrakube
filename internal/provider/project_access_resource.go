@@ -61,12 +61,14 @@ func (r *ProjectAccessResource) Schema(ctx context.Context, req resource.SchemaR
 				},
 			},
 			"organization_id": schema.StringAttribute{
-				Required:    true,
-				Description: "Terrakube organization id",
+				Required:      true,
+				Description:   "Terrakube organization id. Changing this forces a new resource.",
+				PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()},
 			},
 			"project_id": schema.StringAttribute{
-				Required:    true,
-				Description: "Terrakube project id",
+				Required:      true,
+				Description:   "Terrakube project id. Changing this forces a new resource.",
+				PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()},
 			},
 			"name": schema.StringAttribute{
 				Required:    true,

@@ -52,7 +52,7 @@ resource "terrakube_team" "team" {
 ### Required
 
 - `name` (String) Team name. Changing this forces a new resource.
-- `organization_id` (String) Terrakube organization id
+- `organization_id` (String) Terrakube organization id. Changing this forces a new resource.
 
 ### Optional
 

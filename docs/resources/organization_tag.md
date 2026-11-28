@@ -29,7 +29,7 @@ resource "terrakube_organization_tag" "example" {
 ### Required
 
 - `name` (String) Organization Tag name
-- `organization_id` (String) Terrakube organization id
+- `organization_id` (String) Terrakube organization id. Changing this forces a new resource.
 
 ### Read-Only
 

@@ -40,9 +40,9 @@ resource "terrakube_collection_reference" "sample1" {
 
 ### Required
 
-- `collection_id` (String) Terrakube collection id
-- `organization_id` (String) Terrakube organization id
-- `workspace_id` (String) Terrakube workspace id
+- `collection_id` (String) Terrakube collection id. Only a superuser can change it on an existing reference.
+- `organization_id` (String) Terrakube organization id. Changing this forces a new resource.
+- `workspace_id` (String) Terrakube workspace id. Only a superuser can change it on an existing reference.
 
 ### Optional
 

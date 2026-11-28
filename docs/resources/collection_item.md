@@ -72,10 +72,10 @@ resource "terrakube_collection_item" "sample3" {
 ### Required
 
 - `category` (String) Variable category (ENV or TERRAFORM). ENV variables are injected in workspace environment at runtime.
-- `collection_id` (String) Terrakube collection id
+- `collection_id` (String) Terrakube collection id. Changing this forces a new resource.
 - `hcl` (Boolean) Parse this field as HashiCorp Configuration Language (HCL). This allows you to interpolate values at runtime.
 - `key` (String) Variable key
-- `organization_id` (String) Terrakube organization id
+- `organization_id` (String) Terrakube organization id. Changing this forces a new resource.
 - `sensitive` (Boolean) Sensitive variables are never shown in the UI or API. They may appear in Terraform logs if your configuration is designed to output them.
 
 ### Optional
