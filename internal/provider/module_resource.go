@@ -34,6 +34,8 @@ type ModuleResourceModel struct {
 	SshId          types.String `tfsdk:"ssh_id"`
 	TagPrefix      types.String `tfsdk:"tag_prefix"`
 	Folder         types.String `tfsdk:"folder"`
+	RegistryPath   types.String `tfsdk:"registry_path"`
+	LatestVersion  types.String `tfsdk:"latest_version"`
 }
 
 func NewModuleResource() resource.Resource {
@@ -93,6 +95,16 @@ func (r *ModuleResource) Schema(ctx context.Context, req resource.SchemaRequest,
 				Optional:    true,
 				Description: "Folder to look into for module files. Need to preprend a / and append a / to work properly.",
 			},
+			// No UseStateForUnknown: the path contains the organization name, which can change in
+			// the same apply, so a kept value could differ from what Terrakube returns.
+			"registry_path": schema.StringAttribute{
+				Computed:    true,
+				Description: moduleRegistryPathDescription,
+			},
+			"latest_version": schema.StringAttribute{
+				Computed:    true,
+				Description: moduleLatestVersionDescription,
+			},
 		},
 	}
 }
@@ -136,6 +148,7 @@ func (r *ModuleResource) Create(ctx context.Context, req resource.CreateRequest,
 	if module.TagPrefix != nil {
 		plan.TagPrefix = types.StringPointerValue(module.TagPrefix)
 	}
+	plan.RegistryPath, plan.LatestVersion = moduleComputedValues(module)
 
 	tflog.Info(ctx, "Module Resource Created", map[string]any{"success": true})
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
@@ -179,6 +192,7 @@ func (r *ModuleResource) Read(ctx context.Context, req resource.ReadRequest, res
 	if module.SSH != nil {
 		state.SshId = types.StringValue(module.SSH.ID)
 	}
+	state.RegistryPath, state.LatestVersion = moduleComputedValues(module)
 
 	resp.Diagnostics.Append(resp.State.Set(ctx, &state)...)
 }
@@ -226,6 +240,7 @@ func (r *ModuleResource) Update(ctx context.Context, req resource.UpdateRequest,
 	if module.Folder != nil {
 		plan.Folder = types.StringPointerValue(module.Folder)
 	}
+	plan.RegistryPath, plan.LatestVersion = moduleComputedValues(module)
 
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
 }
@@ -272,4 +287,17 @@ func (r *ModuleResource) ImportState(ctx context.Context, req resource.ImportSta
 
 	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("organization_id"), idParts[0])...)
 	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("id"), idParts[1])...)
+}
+
+const (
+	moduleRegistryPathDescription = "Path of the module in the private registry, `<organization>/<name>/<provider>`. " +
+		"A configuration that uses the module sets its source to the registry host followed by this path."
+	moduleLatestVersionDescription = "Newest version Terrakube has found among the repository's tags. It is null " +
+		"until Terrakube has listed the tags, and `Version pending` while no tag is a semantic version (after " +
+		"`tag_prefix`). It changes when a new tag is detected."
+)
+
+// moduleComputedValues returns registry_path and latest_version as Terrakube sent them.
+func moduleComputedValues(module *terrakube.Module) (registryPath, latestVersion types.String) {
+	return types.StringPointerValue(module.RegistryPath), types.StringPointerValue(module.LatestVersion)
 }

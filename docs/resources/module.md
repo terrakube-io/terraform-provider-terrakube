@@ -78,6 +78,8 @@ resource "terrakube_module" "vpc_private_ssh" {
 ### Read-Only
 
 - `id` (String) Module Id
+- `latest_version` (String) Newest version Terrakube has found among the repository's tags. It is null until Terrakube has listed the tags, and `Version pending` while no tag is a semantic version (after `tag_prefix`). It changes when a new tag is detected.
+- `registry_path` (String) Path of the module in the private registry, `<organization>/<name>/<provider>`. A configuration that uses the module sets its source to the registry host followed by this path.
 
 ## Import
 
