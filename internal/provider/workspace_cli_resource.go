@@ -40,6 +40,8 @@ type WorkspaceCliResourceModel struct {
 	ProjectId                       types.String `tfsdk:"project_id"`
 	ModuleSshKey                    types.String `tfsdk:"module_ssh_key"`
 	PolicyComplianceStatus          types.String `tfsdk:"policy_compliance_status"`
+	GlobalRemoteState               types.Bool   `tfsdk:"global_remote_state"`
+	SharedIDs                       types.Set    `tfsdk:"shared_ids"`
 }
 
 func NewWorkspaceCliResource() resource.Resource {
@@ -130,6 +132,7 @@ func (r *WorkspaceCliResource) Schema(ctx context.Context, req resource.SchemaRe
 			},
 		},
 	}
+	addWorkspaceRemoteStateAttributes(resp.Schema.Attributes)
 }
 
 func (r *WorkspaceCliResource) Configure(ctx context.Context, req resource.ConfigureRequest, resp *resource.ConfigureResponse) {
@@ -155,6 +158,10 @@ func (r *WorkspaceCliResource) Create(ctx context.Context, req resource.CreateRe
 	attributes.createString("moduleSshKey", plan.ModuleSshKey)
 	attributes.createBool("restrictApplyToConfiguredBranch", plan.RestrictApplyToConfiguredBranch)
 	attributes.createBool("requireApproveToApply", plan.RequireApproveToApply)
+	resp.Diagnostics.Append(setWorkspaceRemoteStateAttributes(ctx, attributes, plan.GlobalRemoteState, types.BoolNull(), plan.SharedIDs, types.SetNull(types.StringType))...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
 
 	relationships := map[string]terrakube.Relationship{}
 	addWorkspaceRelationship(relationships, "project", plan.ProjectId)
@@ -227,6 +234,10 @@ func (r *WorkspaceCliResource) Update(ctx context.Context, req resource.UpdateRe
 	attributes.createString("moduleSshKey", plan.ModuleSshKey)
 	attributes.createBool("restrictApplyToConfiguredBranch", config.RestrictApplyToConfiguredBranch)
 	attributes.createBool("requireApproveToApply", config.RequireApproveToApply)
+	resp.Diagnostics.Append(setWorkspaceRemoteStateAttributes(ctx, attributes, plan.GlobalRemoteState, state.GlobalRemoteState, plan.SharedIDs, state.SharedIDs)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
 
 	relationships := map[string]terrakube.Relationship{}
 	// Resending an unchanged project invokes reassignment permissions in Elide.
@@ -331,6 +342,7 @@ func setWorkspaceCliState(model *WorkspaceCliResourceModel, workspace *terrakube
 	model.PolicyComplianceStatus = types.StringValue(workspacePolicyComplianceStatus(workspace))
 	model.RestrictApplyToConfiguredBranch = types.BoolPointerValue(workspace.RestrictApplyToConfiguredBranch)
 	model.RequireApproveToApply = types.BoolPointerValue(workspace.RequireApproveToApply)
+	model.GlobalRemoteState, model.SharedIDs = workspaceRemoteStateValues(workspace)
 }
 
 // workspacePolicyComplianceStatus returns the workspace's policy compliance status, or "" when
