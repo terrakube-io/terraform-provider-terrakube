@@ -3,12 +3,12 @@
 page_title: "terrakube_output Data Source - terrakube"
 subcategory: "Workspaces"
 description: |-
-  
+  Reads the outputs of the latest run of a workspace, by organization and workspace name. Every output is stored in state, sensitive ones included. To pass a sensitive output to a provider configuration or a write-only argument without storing it, use the terrakube_output ephemeral resource instead.
 ---
 
 # terrakube_output (Data Source)
 
-
+Reads the outputs of the latest run of a workspace, by organization and workspace name. Every output is stored in state, sensitive ones included. To pass a sensitive output to a provider configuration or a write-only argument without storing it, use the `terrakube_output` ephemeral resource instead.
 
 ## Example Usage
 
@@ -24,10 +24,10 @@ data "terrakube_output" "example" {
 
 ### Required
 
-- `organization` (String) Organization Name
-- `workspace` (String) Workspace Name
+- `organization` (String) Name of the organization the workspace belongs to.
+- `workspace` (String) Name of the workspace.
 
 ### Read-Only
 
-- `nonsensitive_values` (Dynamic) Non-sensitive values of the workspace outputs.
-- `values` (Dynamic, Sensitive) Values of the workspace outputs.
+- `nonsensitive_values` (Dynamic) The outputs that are not sensitive, as an object. Unlike `values`, it is not marked sensitive, so its values show in the plan.
+- `values` (Dynamic, Sensitive) Every output of the workspace, sensitive ones included, as an object. Null when the workspace has no run with outputs yet.
