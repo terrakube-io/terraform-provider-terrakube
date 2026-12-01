@@ -35,6 +35,7 @@ data "terrakube_workspace" "ws" {
 - `description` (String) Description of the workspace.
 - `executionmode` (String) Execution mode of the workspace: `remote` or `local`.
 - `folder` (String) Folder in the repository where the workspace runs.
+- `global_remote_state` (Boolean) Whether every workspace in the organization may read this workspace's state.
 - `iactype` (String) IaC tool of the workspace: `terraform` or `tofu`.
 - `iacversion` (String) Version of the IaC tool.
 - `id` (String) ID of the workspace.
@@ -43,6 +44,7 @@ data "terrakube_workspace" "ws" {
 - `policy_compliance_status` (String) OPA Policy compliance status: UNKNOWN, COMPLIANT, NON_COMPLIANT, or EXEMPTED
 - `require_approve_to_apply` (Boolean) Require approval permission to start an apply without a preceding approval step (Terrakube 2.34.0+)
 - `restrict_apply_to_configured_branch` (Boolean) Restrict infrastructure-changing runs to the configured workspace branch (Terrakube 2.34.0+)
+- `shared_ids` (Set of String) IDs of the workspaces that may read this workspace's state while `global_remote_state` is false.
 - `source` (String) Repository URL of a VCS workspace. CLI workspaces have `empty`.
 - `sshid` (String) SSH key ID used to clone the workspace repository directly over SSH
 - `template_id` (String) ID of the workspace's default template.

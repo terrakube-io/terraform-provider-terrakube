@@ -67,3 +67,15 @@ resource "terrakube_workspace_vcs" "sample2" {
   iac_version     = "1.5.7"
   ssh_id          = data.terrakube_ssh.workspace_key.id
 }
+
+# Share this workspace's state with chosen workspaces only, instead of every
+# workspace in the organization. Readers use terraform_remote_state.
+resource "terrakube_workspace_vcs" "network" {
+  organization_id     = data.terrakube_organization.org.id
+  name                = "network"
+  repository          = "https://github.com/terrakube-io/terrakube-docker-compose.git"
+  template_id         = data.terrakube_organization_template.plan.id
+  iac_version         = "1.5.7"
+  global_remote_state = false
+  shared_ids          = [terrakube_workspace_vcs.sample1.id]
+}

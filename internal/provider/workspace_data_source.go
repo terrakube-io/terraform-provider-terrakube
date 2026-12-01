@@ -40,6 +40,8 @@ type WorkspaceDataSourceModel struct {
 	SSHID                           types.String `tfsdk:"sshid"`
 	ModuleSshKey                    types.String `tfsdk:"module_ssh_key"`
 	PolicyComplianceStatus          types.String `tfsdk:"policy_compliance_status"`
+	GlobalRemoteState               types.Bool   `tfsdk:"global_remote_state"`
+	SharedIDs                       types.Set    `tfsdk:"shared_ids"`
 }
 
 func NewWorkspaceDataSource() datasource.DataSource {
@@ -132,6 +134,15 @@ func (d *WorkspaceDataSource) Schema(_ context.Context, _ datasource.SchemaReque
 				Description: "OPA Policy compliance status: UNKNOWN, COMPLIANT, NON_COMPLIANT, or EXEMPTED",
 				Computed:    true,
 			},
+			"global_remote_state": schema.BoolAttribute{
+				Description: "Whether every workspace in the organization may read this workspace's state.",
+				Computed:    true,
+			},
+			"shared_ids": schema.SetAttribute{
+				ElementType: types.StringType,
+				Description: "IDs of the workspaces that may read this workspace's state while `global_remote_state` is false.",
+				Computed:    true,
+			},
 		},
 	}
 }
@@ -195,6 +206,7 @@ func (d *WorkspaceDataSource) Read(ctx context.Context, req datasource.ReadReque
 		}
 		state.ModuleSshKey = types.StringPointerValue(data.ModuleSSHKey)
 		state.PolicyComplianceStatus = types.StringValue(workspacePolicyComplianceStatus(data))
+		state.GlobalRemoteState, state.SharedIDs = workspaceRemoteStateValues(data)
 	}
 
 	resp.Diagnostics.Append(resp.State.Set(ctx, &state)...)

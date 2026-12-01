@@ -52,6 +52,8 @@ type WorkspaceVcsResourceModel struct {
 	ProjectId                       types.String `tfsdk:"project_id"`
 	ModuleSshKey                    types.String `tfsdk:"module_ssh_key"`
 	PolicyComplianceStatus          types.String `tfsdk:"policy_compliance_status"`
+	GlobalRemoteState               types.Bool   `tfsdk:"global_remote_state"`
+	SharedIDs                       types.Set    `tfsdk:"shared_ids"`
 }
 
 func NewWorkspaceVcsResource() resource.Resource {
@@ -196,6 +198,7 @@ func (r *WorkspaceVcsResource) Schema(ctx context.Context, req resource.SchemaRe
 			},
 		},
 	}
+	addWorkspaceRemoteStateAttributes(resp.Schema.Attributes)
 }
 
 func (r *WorkspaceVcsResource) Configure(ctx context.Context, req resource.ConfigureRequest, resp *resource.ConfigureResponse) {
@@ -223,6 +226,10 @@ func (r *WorkspaceVcsResource) Create(ctx context.Context, req resource.CreateRe
 	attributes.createString("moduleSshKey", plan.ModuleSshKey)
 	attributes.createBool("restrictApplyToConfiguredBranch", plan.RestrictApplyToConfiguredBranch)
 	attributes.createBool("requireApproveToApply", plan.RequireApproveToApply)
+	resp.Diagnostics.Append(setWorkspaceRemoteStateAttributes(ctx, attributes, plan.GlobalRemoteState, types.BoolNull(), plan.SharedIDs, types.SetNull(types.StringType))...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
 
 	relationships := map[string]terrakube.Relationship{}
 	addWorkspaceRelationship(relationships, "vcs", plan.VcsId)
@@ -311,6 +318,10 @@ func (r *WorkspaceVcsResource) Update(ctx context.Context, req resource.UpdateRe
 	attributes.createString("moduleSshKey", plan.ModuleSshKey)
 	attributes.createBool("restrictApplyToConfiguredBranch", config.RestrictApplyToConfiguredBranch)
 	attributes.createBool("requireApproveToApply", config.RequireApproveToApply)
+	resp.Diagnostics.Append(setWorkspaceRemoteStateAttributes(ctx, attributes, plan.GlobalRemoteState, state.GlobalRemoteState, plan.SharedIDs, state.SharedIDs)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
 
 	// A vcs_id, ssh_id or agent_id removed from the configuration is not sent, and Terrakube does
 	// not clear a link that is left out, so the link stays on the server.
@@ -436,6 +447,7 @@ func setWorkspaceVcsState(model *WorkspaceVcsResourceModel, workspace *terrakube
 	model.PolicyComplianceStatus = types.StringValue(workspacePolicyComplianceStatus(workspace))
 	model.RestrictApplyToConfiguredBranch = types.BoolPointerValue(workspace.RestrictApplyToConfiguredBranch)
 	model.RequireApproveToApply = types.BoolPointerValue(workspace.RequireApproveToApply)
+	model.GlobalRemoteState, model.SharedIDs = workspaceRemoteStateValues(workspace)
 }
 
 // setWorkspaceVcsRefreshedState sets folder and vcs_id after a read. A missing vcs relationship
