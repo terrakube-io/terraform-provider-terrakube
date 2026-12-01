@@ -104,17 +104,16 @@ func (d *PolicyExemptionDataSource) Read(ctx context.Context, req datasource.Rea
 	}
 
 	// 1. Resolve Organization ID
-	orgs, err := d.client.Organizations.List(ctx, &terrakube.ListOptions{Filter: "name==" + state.Organization.ValueString()})
+	orgs, err := d.client.Organizations.List(ctx, &terrakube.ListOptions{Filter: "name==" + rsqlQuote(state.Organization.ValueString())})
 	if err != nil {
 		reportClientError(&resp.Diagnostics, "reading organization", err)
 		return
 	}
-	if len(orgs) == 0 {
-		resp.Diagnostics.AddError("Organization Not Found", fmt.Sprintf("Organization %s was not found.", state.Organization.ValueString()))
+	orgData := findSingleByNameIn(&resp.Diagnostics, "organization", state.Organization.ValueString(), "", orgs,
+		func(e *terrakube.Organization) string { return e.Name })
+	if orgData == nil {
 		return
 	}
-
-	orgData := orgs[0]
 	state.OrganizationId = types.StringValue(orgData.ID)
 
 	var targetExemption *terrakube.PolicyExemption
@@ -135,7 +134,7 @@ func (d *PolicyExemptionDataSource) Read(ctx context.Context, req datasource.Rea
 		targetExemption = single
 	case !state.RuleId.IsNull() && state.RuleId.ValueString() != "":
 		// Lookup by Rule ID in Org
-		filter := "ruleId==" + state.RuleId.ValueString()
+		filter := "ruleId==" + rsqlQuote(state.RuleId.ValueString())
 		if !state.PolicySetId.IsNull() && state.PolicySetId.ValueString() != "" {
 			filter = fmt.Sprintf("%s;policySet.id==%s", filter, state.PolicySetId.ValueString())
 		}
