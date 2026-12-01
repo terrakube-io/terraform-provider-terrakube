@@ -69,9 +69,9 @@ resource "terrakube_workspace_notification_configuration" "signed_webhook" {
 - `channel_type` (String) Delivery channel. Valid values: `SLACK`, `TEAMS`, `WEBHOOK`.
 - `destination_url` (String) Destination URL for the channel (Slack/Teams incoming webhook URL, or the target URL for a generic webhook).
 - `name` (String) Notification configuration name
-- `organization_id` (String) Terrakube organization id
+- `organization_id` (String) Terrakube organization id. Changing this forces a new resource.
 - `trigger_statuses` (List of String) Job statuses that trigger this notification. Valid values: `pending`, `waitingApproval`, `approved`, `queue`, `running`, `completed`, `noChanges`, `notExecuted`, `rejected`, `cancelled`, `failed`, `unknown`, `NeverExecuted`.
-- `workspace_id` (String) Terrakube workspace id
+- `workspace_id` (String) Terrakube workspace id. Changing this forces a new resource.
 
 ### Optional
 

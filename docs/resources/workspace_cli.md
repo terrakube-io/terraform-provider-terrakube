@@ -81,7 +81,7 @@ resource "terrakube_workspace_cli" "sample3" {
 - `iac_type` (String) Workspace CLI IaC type (Supported values terraform or tofu)
 - `iac_version` (String) Workspace CLI IaC type
 - `name` (String) Workspace CLI name
-- `organization_id` (String) Terrakube organization id
+- `organization_id` (String) Terrakube organization id. Changing this forces a new resource.
 
 ### Optional
 

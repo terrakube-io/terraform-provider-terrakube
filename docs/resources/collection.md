@@ -31,7 +31,7 @@ resource "terrakube_collection" "collection" {
 ### Required
 
 - `name` (String) Collection name
-- `organization_id` (String) Terrakube organization id
+- `organization_id` (String) Terrakube organization id. Changing this forces a new resource.
 - `priority` (Number) Collection priority. Changing this forces a new resource.
 
 ### Optional

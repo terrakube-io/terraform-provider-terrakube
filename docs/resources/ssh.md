@@ -56,7 +56,7 @@ resource "terrakube_ssh" "ssh_wo" {
 
 ### Required
 
-- `organization_id` (String) Terrakube organization ID
+- `organization_id` (String) Terrakube organization ID. Changing this forces a new resource.
 
 ### Optional
 

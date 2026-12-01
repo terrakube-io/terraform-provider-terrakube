@@ -91,7 +91,7 @@ resource "terrakube_workspace_vcs" "sample2" {
 
 - `iac_version` (String) Workspace VCS VCS type
 - `name` (String) Workspace VCS name
-- `organization_id` (String) Terrakube organization id
+- `organization_id` (String) Terrakube organization id. Changing this forces a new resource.
 - `repository` (String) Workspace VCS repository
 - `template_id` (String) Default template ID for the workspace
 

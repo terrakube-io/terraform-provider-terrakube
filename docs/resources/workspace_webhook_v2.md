@@ -34,8 +34,8 @@ resource "terrakube_workspace_webhook_v2" "main" {
 
 ### Required
 
-- `organization_id` (String) Terrakube organization id
-- `workspace_id` (String) Terrakube workspace id
+- `organization_id` (String) Terrakube organization id. Changing this forces a new resource.
+- `workspace_id` (String) Terrakube workspace id. Changing this forces a new resource.
 
 ### Optional
 

@@ -64,7 +64,7 @@ resource "terrakube_module" "vpc_private_ssh" {
 
 - `description` (String) Module description
 - `name` (String) Module name
-- `organization_id` (String) Terrakube organization id
+- `organization_id` (String) Terrakube organization id. Changing this forces a new resource.
 - `provider_name` (String) Module provider name. Example: azurerm, google, aws, etc
 - `source` (String) Source repository for the module(git using https or ssh protocol)
 

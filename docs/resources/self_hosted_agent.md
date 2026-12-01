@@ -32,7 +32,7 @@ resource "terrakube_self_hosted_agent" "collection" {
 
 - `description` (String) Description of the self hosted agent
 - `name` (String) Self hosted agent name
-- `organization_id` (String) Terrakube organization id
+- `organization_id` (String) Terrakube organization id. Changing this forces a new resource.
 - `url` (String) Url of the self hosted agent
 
 ### Read-Only

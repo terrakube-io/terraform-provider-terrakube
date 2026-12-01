@@ -38,7 +38,7 @@ EOF
 
 - `content` (String) The content of the template
 - `name` (String) The name of the template
-- `organization_id` (String) Terrakube organization id
+- `organization_id` (String) Terrakube organization id. Changing this forces a new resource.
 
 ### Optional
 

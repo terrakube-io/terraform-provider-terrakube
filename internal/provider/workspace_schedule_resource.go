@@ -62,8 +62,9 @@ func (r *WorkspaceScheduleResource) Schema(ctx context.Context, req resource.Sch
 				Description: "Template Id to be used when triggering a job",
 			},
 			"workspace_id": schema.StringAttribute{
-				Required:    true,
-				Description: "Workspace Id",
+				Required:      true,
+				Description:   "Workspace Id. Changing this forces a new resource.",
+				PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()},
 			},
 		},
 	}

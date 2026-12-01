@@ -76,8 +76,9 @@ func (r *WorkspaceVcsResource) Schema(ctx context.Context, req resource.SchemaRe
 				},
 			},
 			"organization_id": schema.StringAttribute{
-				Required:    true,
-				Description: "Terrakube organization id",
+				Required:      true,
+				Description:   "Terrakube organization id. Changing this forces a new resource.",
+				PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()},
 			},
 			"name": schema.StringAttribute{
 				Required:    true,

@@ -52,16 +52,17 @@ func (r *CollectionReferenceResource) Schema(ctx context.Context, req resource.S
 				},
 			},
 			"organization_id": schema.StringAttribute{
-				Required:    true,
-				Description: "Terrakube organization id",
+				Required:      true,
+				Description:   "Terrakube organization id. Changing this forces a new resource.",
+				PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()},
 			},
 			"workspace_id": schema.StringAttribute{
 				Required:    true,
-				Description: "Terrakube workspace id",
+				Description: "Terrakube workspace id. Only a superuser can change it on an existing reference.",
 			},
 			"collection_id": schema.StringAttribute{
 				Required:    true,
-				Description: "Terrakube collection id",
+				Description: "Terrakube collection id. Only a superuser can change it on an existing reference.",
 			},
 			"description": schema.StringAttribute{
 				Optional:    true,

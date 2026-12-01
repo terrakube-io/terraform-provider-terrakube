@@ -55,12 +55,14 @@ func (r *WorkspaceWebhookV2Resource) Schema(ctx context.Context, req resource.Sc
 				},
 			},
 			"organization_id": schema.StringAttribute{
-				Required:    true,
-				Description: "Terrakube organization id",
+				Required:      true,
+				Description:   "Terrakube organization id. Changing this forces a new resource.",
+				PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()},
 			},
 			"workspace_id": schema.StringAttribute{
-				Required:    true,
-				Description: "Terrakube workspace id",
+				Required:      true,
+				Description:   "Terrakube workspace id. Changing this forces a new resource.",
+				PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()},
 			},
 			"remote_hook_id": schema.StringAttribute{
 				Optional:    true,

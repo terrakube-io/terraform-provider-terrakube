@@ -67,7 +67,7 @@ resource "terrakube_organization_variable" "sample3" {
 - `description` (String) Variable description
 - `hcl` (Boolean) Parse this field as HashiCorp Configuration Language (HCL). This allows you to interpolate values at runtime.
 - `key` (String) Variable key
-- `organization_id` (String) Terrakube organization id
+- `organization_id` (String) Terrakube organization id. Changing this forces a new resource.
 - `sensitive` (Boolean) Sensitive variables are never shown in the UI or API. They may appear in Terraform logs if your configuration is designed to output them.
 
 ### Optional

@@ -65,12 +65,14 @@ func (r *CollectionItemResource) Schema(ctx context.Context, req resource.Schema
 				},
 			},
 			"organization_id": schema.StringAttribute{
-				Required:    true,
-				Description: "Terrakube organization id",
+				Required:      true,
+				Description:   "Terrakube organization id. Changing this forces a new resource.",
+				PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()},
 			},
 			"collection_id": schema.StringAttribute{
-				Required:    true,
-				Description: "Terrakube collection id",
+				Required:      true,
+				Description:   "Terrakube collection id. Changing this forces a new resource.",
+				PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()},
 			},
 			"key": schema.StringAttribute{
 				Required:    true,
