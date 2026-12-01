@@ -65,6 +65,8 @@ func testAccPreCheck(t *testing.T) {
 // than minimum. Use it for a resource or attribute that needs a newer server than the rest. The
 // Terrakube API does not report its version, so the test run sets TERRAKUBE_VERSION
 // (scripts/acceptance.sh and the Acceptance workflow do). When it is unset, the test runs.
+//
+//nolint:unparam // every gated test needs 2.34.0 today; minimum is there for the next release.
 func testAccRequireTerrakube(t *testing.T, minimum string) {
 	t.Helper()
 	current := os.Getenv("TERRAKUBE_VERSION")
