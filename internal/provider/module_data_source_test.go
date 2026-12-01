@@ -54,7 +54,7 @@ func TestModuleDataSource_Read(t *testing.T) {
 		}
 		fmt.Fprint(w, `{"data":[
 			{"type":"module","id":"other","attributes":{"name":"vpc & more","provider":"google","description":"wrong","source":"https://example.com/wrong.git"}},
-			{"type":"module","id":"mod-1","attributes":{"name":"vpc & more","provider":"aws","description":"VPC","source":"https://example.com/vpc.git","folder":"/modules/vpc/","tagPrefix":"vpc/"},
+			{"type":"module","id":"mod-1","attributes":{"name":"vpc & more","provider":"aws","description":"VPC","source":"https://example.com/vpc.git","folder":"/modules/vpc/","tagPrefix":"vpc/","registryPath":"acme/vpc & more/aws","latestVersion":"1.4.0"},
 			 "relationships":{"vcs":{"data":{"type":"vcs","id":"vcs-1"}},"ssh":{"data":null}}}
 		]}`)
 	})
@@ -71,7 +71,8 @@ func TestModuleDataSource_Read(t *testing.T) {
 		state.Name.ValueString() != "vpc & more" || state.ProviderName.ValueString() != "aws" ||
 		state.Description.ValueString() != "VPC" || state.Source.ValueString() != "https://example.com/vpc.git" ||
 		state.VcsId.ValueString() != "vcs-1" || state.Folder.ValueString() != "/modules/vpc/" ||
-		state.TagPrefix.ValueString() != "vpc/" {
+		state.TagPrefix.ValueString() != "vpc/" || state.RegistryPath.ValueString() != "acme/vpc & more/aws" ||
+		state.LatestVersion.ValueString() != "1.4.0" {
 		t.Errorf("unexpected state: %+v", state)
 	}
 	if !state.SshId.IsNull() {
@@ -92,7 +93,8 @@ func TestModuleDataSource_ReadWithoutOptionalAttributes(t *testing.T) {
 	if diags := resp.State.Get(context.Background(), &state); diags.HasError() {
 		t.Fatalf("reading resulting state: %v", diags)
 	}
-	if !state.VcsId.IsNull() || !state.SshId.IsNull() || !state.Folder.IsNull() || !state.TagPrefix.IsNull() {
+	if !state.VcsId.IsNull() || !state.SshId.IsNull() || !state.Folder.IsNull() || !state.TagPrefix.IsNull() ||
+		!state.RegistryPath.IsNull() || !state.LatestVersion.IsNull() {
 		t.Errorf("optional attributes should be null: %+v", state)
 	}
 }

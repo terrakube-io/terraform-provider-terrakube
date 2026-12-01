@@ -26,6 +26,8 @@ type ModuleDataSourceModel struct {
 	SshId          types.String `tfsdk:"ssh_id"`
 	TagPrefix      types.String `tfsdk:"tag_prefix"`
 	Folder         types.String `tfsdk:"folder"`
+	RegistryPath   types.String `tfsdk:"registry_path"`
+	LatestVersion  types.String `tfsdk:"latest_version"`
 }
 
 type ModuleDataSource struct {
@@ -88,6 +90,14 @@ func (d *ModuleDataSource) Schema(_ context.Context, _ datasource.SchemaRequest,
 				Computed:    true,
 				Description: "Folder of the module inside the repository",
 			},
+			"registry_path": schema.StringAttribute{
+				Computed:    true,
+				Description: moduleRegistryPathDescription,
+			},
+			"latest_version": schema.StringAttribute{
+				Computed:    true,
+				Description: moduleLatestVersionDescription,
+			},
 		},
 	}
 }
@@ -139,5 +149,6 @@ func (d *ModuleDataSource) Read(ctx context.Context, req datasource.ReadRequest,
 	}
 	state.TagPrefix = types.StringPointerValue(found.TagPrefix)
 	state.Folder = types.StringPointerValue(found.Folder)
+	state.RegistryPath, state.LatestVersion = moduleComputedValues(found)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &state)...)
 }

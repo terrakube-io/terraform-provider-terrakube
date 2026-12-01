@@ -11,3 +11,7 @@ data "terrakube_module" "vpc" {
 output "module_source" {
   value = data.terrakube_module.vpc.source
 }
+
+output "module_registry_path" {
+  value = data.terrakube_module.vpc.registry_path
+}
