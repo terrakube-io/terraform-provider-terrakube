@@ -78,43 +78,49 @@ func (d *OutputDataSource) Read(ctx context.Context, req datasource.ReadRequest,
 	if resp.Diagnostics.HasError() {
 		return
 	}
-	tflog.Info(ctx, state.Workspace.ValueString())
-	tflog.Info(ctx, state.Organization.ValueString())
 
-	orgs, err := d.client.Organizations.List(ctx, &terrakube.ListOptions{Filter: "name==" + rsqlQuote(state.Organization.ValueString())})
-	if err != nil {
-		reportClientError(&resp.Diagnostics, "reading workspace output", err)
+	state.Values, state.NonSensitiveValues = readWorkspaceOutputs(ctx, d.client, state.Organization.ValueString(), state.Workspace.ValueString(), &resp.Diagnostics)
+	if resp.Diagnostics.HasError() {
 		return
 	}
-	organization := findSingleByNameIn(&resp.Diagnostics, "organization", state.Organization.ValueString(), "", orgs,
+	resp.Diagnostics.Append(resp.State.Set(ctx, &state)...)
+}
+
+// readWorkspaceOutputs returns the outputs of a workspace, looked up by organization and
+// workspace name: every output, and the outputs not marked sensitive. Both are null when the
+// workspace has no outputs yet. The outputs come from the JSON state file of the newest history
+// entry.
+func readWorkspaceOutputs(ctx context.Context, client *terrakube.Client, organizationName, workspaceName string, diags *diag.Diagnostics) (values, nonSensitiveValues types.Dynamic) {
+	values, nonSensitiveValues = types.DynamicNull(), types.DynamicNull()
+
+	orgs, err := client.Organizations.List(ctx, &terrakube.ListOptions{Filter: "name==" + rsqlQuote(organizationName)})
+	if err != nil {
+		reportClientError(diags, "reading workspace output", err)
+		return
+	}
+	organization := findSingleByNameIn(diags, "organization", organizationName, "", orgs,
 		func(e *terrakube.Organization) string { return e.Name })
 	if organization == nil {
 		return
 	}
-	OrganizationID := organization.ID
 
-	// now try to find the Workspace
-	workspaces, err := d.client.Workspaces.List(ctx, OrganizationID, &terrakube.ListOptions{Filter: "name==" + rsqlQuote(state.Workspace.ValueString())})
+	workspaces, err := client.Workspaces.List(ctx, organization.ID, &terrakube.ListOptions{Filter: "name==" + rsqlQuote(workspaceName)})
 	if err != nil {
-		reportClientError(&resp.Diagnostics, "reading workspace output", err)
+		reportClientError(diags, "reading workspace output", err)
 		return
 	}
-	workspace := findSingleByNameIn(&resp.Diagnostics, "workspace", state.Workspace.ValueString(), " in organization "+state.Organization.ValueString(), workspaces,
+	workspace := findSingleByNameIn(diags, "workspace", workspaceName, " in organization "+organizationName, workspaces,
 		func(e *terrakube.Workspace) string { return e.Name })
 	if workspace == nil {
 		return
 	}
-	WorkspaceId := workspace.ID
-	tflog.Info(ctx, WorkspaceId)
 
-	// Now that we found the workspace id we can query for the history
-	Histories, err := d.client.History.List(ctx, OrganizationID, WorkspaceId, &terrakube.ListOptions{Sort: "-createdDate"})
+	histories, err := client.History.List(ctx, organization.ID, workspace.ID, &terrakube.ListOptions{Sort: "-createdDate"})
 	if err != nil {
-		reportClientError(&resp.Diagnostics, "reading workspace output", err)
+		reportClientError(diags, "reading workspace output", err)
 		return
 	}
-
-	if len(Histories) == 0 {
+	if len(histories) == 0 {
 		// No history for this workspace. That is not an error
 		tflog.Info(ctx, "No history information found")
 		return
@@ -122,7 +128,7 @@ func (d *OutputDataSource) Read(ctx context.Context, req datasource.ReadRequest,
 
 	// Output of the newest history entry names the JSON state file, which contains the real data
 	// we need. The token is only sent to the configured endpoint.
-	file, err := d.client.State.Download(ctx, Histories[0], terrakube.StateJSON)
+	file, err := client.State.Download(ctx, histories[0], terrakube.StateJSON)
 	// Terrakube answers a missing output file with 200 and an empty body, because the history entry
 	// is saved before the state is uploaded. That is no outputs yet, not a corrupt file.
 	if errors.Is(err, terrakube.ErrStateNotFound) {
@@ -130,7 +136,7 @@ func (d *OutputDataSource) Read(ctx context.Context, req datasource.ReadRequest,
 		return
 	}
 	if err != nil {
-		reportClientError(&resp.Diagnostics, "downloading workspace output", err)
+		reportClientError(diags, "downloading workspace output", err)
 		return
 	}
 	defer file.Close()
@@ -149,17 +155,17 @@ func (d *OutputDataSource) Read(ctx context.Context, req datasource.ReadRequest,
 	err = json.Unmarshal(bodyFile, &result)
 	if err != nil {
 		tflog.Error(ctx, "Error converting json result")
-		resp.Diagnostics.AddError("Unable to read the workspace output file", fmt.Sprintf("The output file is not valid JSON: %s", err))
+		diags.AddError("Unable to read the workspace output file", fmt.Sprintf("The output file is not valid JSON: %s", err))
 		return
 	}
 
-	values, test := result["values"].(map[string]interface{})
-	if !test {
+	jsonValues, ok := result["values"].(map[string]interface{})
+	if !ok {
 		tflog.Error(ctx, "Error converting values from json result")
 		return
 	}
-	outputs, test := values["outputs"].(map[string]interface{})
-	if !test {
+	outputs, ok := jsonValues["outputs"].(map[string]interface{})
+	if !ok {
 		tflog.Error(ctx, "Error converting values.outputs from json result")
 		return
 	}
@@ -167,52 +173,38 @@ func (d *OutputDataSource) Read(ctx context.Context, req datasource.ReadRequest,
 	sensitiveTypes := map[string]attr.Type{}
 	sensitiveValues := map[string]attr.Value{}
 	nonSensitiveTypes := map[string]attr.Type{}
-	nonSensitiveValues := map[string]attr.Value{}
+	nonSensitiveAttrValues := map[string]attr.Value{}
 
 	// walk through json outputs
 	for x := range outputs {
-		myOutput, test := outputs[x].(map[string]interface{})
-		if !test {
+		myOutput, ok := outputs[x].(map[string]interface{})
+		if !ok {
 			tflog.Error(ctx, "Error converting values.outputs.xx from json result")
 			return
-		} else {
-			attrType, _ := inferAttrType(myOutput["value"])
-			attrValue, _ := convertToAttrValue(myOutput["value"], attrType)
+		}
+		attrType, _ := inferAttrType(myOutput["value"])
+		attrValue, _ := convertToAttrValue(myOutput["value"], attrType)
 
-			sensitiveTypes[x] = attrType
-			sensitiveValues[x] = attrValue
+		sensitiveTypes[x] = attrType
+		sensitiveValues[x] = attrValue
 
-			if myOutput["sensitive"] == false {
-				nonSensitiveTypes[x] = attrType
-				nonSensitiveValues[x] = attrValue
-			}
+		if myOutput["sensitive"] == false {
+			nonSensitiveTypes[x] = attrType
+			nonSensitiveAttrValues[x] = attrValue
 		}
 	}
 
-	// Create dynamic attribute value for `sensitive_values`
-	obj, diags := types.ObjectValue(sensitiveTypes, sensitiveValues)
-	resp.Diagnostics.Append(diags...)
-	if resp.Diagnostics.HasError() {
+	obj, objDiags := types.ObjectValue(sensitiveTypes, sensitiveValues)
+	diags.Append(objDiags...)
+	if diags.HasError() {
 		return
 	}
-	sensitiveOutputs := types.DynamicValue(obj)
-
-	// Create dynamic attribute value for `nonsensitive_values`
-	obj, diags = types.ObjectValue(nonSensitiveTypes, nonSensitiveValues)
-	resp.Diagnostics.Append(diags...)
-	if resp.Diagnostics.HasError() {
+	nonSensitiveObj, objDiags := types.ObjectValue(nonSensitiveTypes, nonSensitiveAttrValues)
+	diags.Append(objDiags...)
+	if diags.HasError() {
 		return
 	}
-	nonSensitiveOutputs := types.DynamicValue(obj)
-
-	state.NonSensitiveValues = nonSensitiveOutputs
-	state.Values = sensitiveOutputs
-
-	diags2 := resp.State.Set(ctx, &state)
-	resp.Diagnostics.Append(diags2...)
-	if resp.Diagnostics.HasError() {
-		return
-	}
+	return types.DynamicValue(obj), types.DynamicValue(nonSensitiveObj)
 }
 
 func convertToAttrValue(raw interface{}, t attr.Type) (attr.Value, diag.Diagnostics) {

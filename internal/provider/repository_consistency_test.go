@@ -9,10 +9,12 @@ import (
 	"testing"
 
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
+	"github.com/hashicorp/terraform-plugin-framework/ephemeral"
+	"github.com/hashicorp/terraform-plugin-framework/provider"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 )
 
-// Every registered resource and data source needs an example, a generated docs page, a
+// Every registered resource, data source and ephemeral resource needs an example, a generated docs page, a
 // unit test file and, for resources that implement import, an import.sh. The lists below
 // are the known gaps. An entry that is no longer needed fails the test, so they can only
 // shrink.
@@ -46,6 +48,23 @@ func registeredTypes(t *testing.T) (resources, dataSources []string) {
 	sort.Strings(resources)
 	sort.Strings(dataSources)
 	return resources, dataSources
+}
+
+func registeredEphemeralResources(t *testing.T) []string {
+	t.Helper()
+	ctx := context.Background()
+	p, ok := New("test")().(provider.ProviderWithEphemeralResources)
+	if !ok {
+		t.Fatal("the provider does not implement ProviderWithEphemeralResources")
+	}
+	var names []string
+	for _, f := range p.EphemeralResources(ctx) {
+		var resp ephemeral.MetadataResponse
+		f().Metadata(ctx, ephemeral.MetadataRequest{ProviderTypeName: "terrakube"}, &resp)
+		names = append(names, strings.TrimPrefix(resp.TypeName, "terrakube_"))
+	}
+	sort.Strings(names)
+	return names
 }
 
 func repoFileExists(t *testing.T, rel string) bool {
@@ -122,6 +141,22 @@ func TestRepository_DataSourcesAreComplete(t *testing.T) {
 	}
 }
 
+func TestRepository_EphemeralResourcesAreComplete(t *testing.T) {
+	for _, name := range registeredEphemeralResources(t) {
+		t.Run(name, func(t *testing.T) {
+			if !repoFileExists(t, "examples/ephemeral-resources/terrakube_"+name+"/ephemeral-resource.tf") {
+				t.Errorf("missing examples/ephemeral-resources/terrakube_%s/ephemeral-resource.tf", name)
+			}
+			if !repoFileExists(t, "docs/ephemeral-resources/"+name+".md") {
+				t.Errorf("missing docs/ephemeral-resources/%s.md, run go generate ./...", name)
+			}
+			if !hasTestFile(t, name+"_ephemeral_resource") {
+				t.Errorf("no %s_ephemeral_resource*_test.go", name)
+			}
+		})
+	}
+}
+
 // An example directory for a type that is not registered is dead documentation.
 func TestRepository_ExamplesMatchRegisteredTypes(t *testing.T) {
 	resources, dataSources := registeredTypes(t)
@@ -132,8 +167,11 @@ func TestRepository_ExamplesMatchRegisteredTypes(t *testing.T) {
 	for _, name := range dataSources {
 		registered["data-sources/terrakube_"+name] = true
 	}
+	for _, name := range registeredEphemeralResources(t) {
+		registered["ephemeral-resources/terrakube_"+name] = true
+	}
 
-	for _, kind := range []string{"resources", "data-sources"} {
+	for _, kind := range []string{"resources", "data-sources", "ephemeral-resources"} {
 		entries, err := os.ReadDir(filepath.Join("..", "..", "examples", kind))
 		if err != nil {
 			t.Fatal(err)
@@ -144,7 +182,7 @@ func TestRepository_ExamplesMatchRegisteredTypes(t *testing.T) {
 			}
 			dir := kind + "/" + entry.Name()
 			if !registered[dir] {
-				t.Errorf("examples/%s does not match a registered resource or data source", dir)
+				t.Errorf("examples/%s does not match a registered resource, data source or ephemeral resource", dir)
 			}
 		}
 	}

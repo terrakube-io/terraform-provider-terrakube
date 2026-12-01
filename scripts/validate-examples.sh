@@ -33,7 +33,7 @@ EOF
 if [ "$#" -gt 0 ]; then
   dirs=("$@")
 else
-  dirs=(examples/resources/*/ examples/data-sources/*/)
+  dirs=(examples/resources/*/ examples/data-sources/*/ examples/ephemeral-resources/*/)
 fi
 
 failed=0
