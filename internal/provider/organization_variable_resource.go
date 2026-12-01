@@ -18,6 +18,7 @@ import (
 // Ensure provider defined types fully satisfy framework interfaces.
 var _ resource.Resource = &OrganizationVariableResource{}
 var _ resource.ResourceWithImportState = &OrganizationVariableResource{}
+var _ resource.ResourceWithIdentity = &OrganizationVariableResource{}
 var _ resource.ResourceWithConfigValidators = &OrganizationVariableResource{}
 var _ resource.ResourceWithValidateConfig = &OrganizationVariableResource{}
 
@@ -150,6 +151,7 @@ func (r *OrganizationVariableResource) Create(ctx context.Context, req resource.
 
 	tflog.Info(ctx, "organization variable Resource Created", map[string]any{"success": true})
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
+	resp.Diagnostics.Append(organizationVariableResourceIdentity.set(ctx, resp.State, resp.Identity)...)
 }
 
 func (r *OrganizationVariableResource) Read(ctx context.Context, req resource.ReadRequest, resp *resource.ReadResponse) {
@@ -158,6 +160,9 @@ func (r *OrganizationVariableResource) Read(ctx context.Context, req resource.Re
 	if resp.Diagnostics.HasError() {
 		return
 	}
+	// Set the identity before anything can remove the resource: the framework rejects a read
+	// that ends without one, also when the resource is gone.
+	resp.Diagnostics.Append(organizationVariableResourceIdentity.set(ctx, req.State, resp.Identity)...)
 
 	organizationVariable, err := r.client.OrganizationVariables.Get(ctx, state.OrganizationId.ValueString(), state.ID.ValueString())
 	if terrakube.IsNotFound(err) {
@@ -185,6 +190,7 @@ func (r *OrganizationVariableResource) Read(ctx context.Context, req resource.Re
 	state.ID = types.StringValue(organizationVariable.ID)
 
 	resp.Diagnostics.Append(resp.State.Set(ctx, &state)...)
+	resp.Diagnostics.Append(organizationVariableResourceIdentity.set(ctx, resp.State, resp.Identity)...)
 }
 
 func (r *OrganizationVariableResource) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {
@@ -248,6 +254,7 @@ func (r *OrganizationVariableResource) Update(ctx context.Context, req resource.
 	plan.Hcl = types.BoolValue(organizationVariable.Hcl)
 
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
+	resp.Diagnostics.Append(organizationVariableResourceIdentity.set(ctx, resp.State, resp.Identity)...)
 }
 
 func (r *OrganizationVariableResource) Delete(ctx context.Context, req resource.DeleteRequest, resp *resource.DeleteResponse) {
@@ -261,7 +268,17 @@ func (r *OrganizationVariableResource) Delete(ctx context.Context, req resource.
 	reportDeleteError(&resp.Diagnostics, "deleting organization variable", err)
 }
 
+// organizationVariableResourceIdentity identifies the resource by the parts of its import ID.
+var organizationVariableResourceIdentity = resourceIdentity{"organization_id", "id"}
+
+func (r *OrganizationVariableResource) IdentitySchema(_ context.Context, _ resource.IdentitySchemaRequest, resp *resource.IdentitySchemaResponse) {
+	organizationVariableResourceIdentity.schema(resp)
+}
+
 func (r *OrganizationVariableResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
+	if organizationVariableResourceIdentity.importFromIdentity(ctx, req, resp) {
+		return
+	}
 	idParts := strings.Split(req.ID, ",")
 
 	if len(idParts) != 2 || idParts[0] == "" || idParts[1] == "" {

@@ -18,6 +18,7 @@ import (
 // Ensure provider defined types fully satisfy framework interfaces.
 var _ resource.Resource = &AgentResource{}
 var _ resource.ResourceWithImportState = &AgentResource{}
+var _ resource.ResourceWithIdentity = &AgentResource{}
 
 type AgentResource struct {
 	client *terrakube.Client
@@ -102,6 +103,7 @@ func (r *AgentResource) Create(ctx context.Context, req resource.CreateRequest, 
 
 	tflog.Info(ctx, "Self Hosted Agent Resource Created", map[string]any{"success": true})
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
+	resp.Diagnostics.Append(agentResourceIdentity.set(ctx, resp.State, resp.Identity)...)
 }
 
 func (r *AgentResource) Read(ctx context.Context, req resource.ReadRequest, resp *resource.ReadResponse) {
@@ -110,6 +112,9 @@ func (r *AgentResource) Read(ctx context.Context, req resource.ReadRequest, resp
 	if resp.Diagnostics.HasError() {
 		return
 	}
+	// Set the identity before anything can remove the resource: the framework rejects a read
+	// that ends without one, also when the resource is gone.
+	resp.Diagnostics.Append(agentResourceIdentity.set(ctx, req.State, resp.Identity)...)
 
 	agent, err := r.client.Agents.Get(ctx, state.OrganizationId.ValueString(), state.ID.ValueString())
 	if terrakube.IsNotFound(err) {
@@ -127,6 +132,7 @@ func (r *AgentResource) Read(ctx context.Context, req resource.ReadRequest, resp
 	state.Url = types.StringValue(agent.URL)
 
 	resp.Diagnostics.Append(resp.State.Set(ctx, &state)...)
+	resp.Diagnostics.Append(agentResourceIdentity.set(ctx, resp.State, resp.Identity)...)
 }
 
 func (r *AgentResource) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {
@@ -164,6 +170,7 @@ func (r *AgentResource) Update(ctx context.Context, req resource.UpdateRequest, 
 	plan.Url = types.StringValue(agent.URL)
 
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
+	resp.Diagnostics.Append(agentResourceIdentity.set(ctx, resp.State, resp.Identity)...)
 }
 
 func (r *AgentResource) Delete(ctx context.Context, req resource.DeleteRequest, resp *resource.DeleteResponse) {
@@ -177,7 +184,17 @@ func (r *AgentResource) Delete(ctx context.Context, req resource.DeleteRequest, 
 	reportDeleteError(&resp.Diagnostics, "deleting self hosted agent", err)
 }
 
+// agentResourceIdentity identifies the resource by the parts of its import ID.
+var agentResourceIdentity = resourceIdentity{"organization_id", "id"}
+
+func (r *AgentResource) IdentitySchema(_ context.Context, _ resource.IdentitySchemaRequest, resp *resource.IdentitySchemaResponse) {
+	agentResourceIdentity.schema(resp)
+}
+
 func (r *AgentResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
+	if agentResourceIdentity.importFromIdentity(ctx, req, resp) {
+		return
+	}
 	idParts := strings.Split(req.ID, ",")
 
 	if len(idParts) != 2 || idParts[0] == "" || idParts[1] == "" {

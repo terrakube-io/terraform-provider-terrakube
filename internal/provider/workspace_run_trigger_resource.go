@@ -15,6 +15,7 @@ import (
 
 var _ resource.Resource = &WorkspaceRunTriggerResource{}
 var _ resource.ResourceWithImportState = &WorkspaceRunTriggerResource{}
+var _ resource.ResourceWithIdentity = &WorkspaceRunTriggerResource{}
 
 type WorkspaceRunTriggerResource struct {
 	client *terrakube.Client
@@ -78,6 +79,7 @@ func (r *WorkspaceRunTriggerResource) Create(ctx context.Context, req resource.C
 	}
 	setWorkspaceRunTriggerState(&plan, trigger)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
+	resp.Diagnostics.Append(workspaceRunTriggerResourceIdentity.set(ctx, resp.State, resp.Identity)...)
 }
 
 func (r *WorkspaceRunTriggerResource) Read(ctx context.Context, req resource.ReadRequest, resp *resource.ReadResponse) {
@@ -86,6 +88,9 @@ func (r *WorkspaceRunTriggerResource) Read(ctx context.Context, req resource.Rea
 	if resp.Diagnostics.HasError() {
 		return
 	}
+	// Set the identity before anything can remove the resource: the framework rejects a read
+	// that ends without one, also when the resource is gone.
+	resp.Diagnostics.Append(workspaceRunTriggerResourceIdentity.set(ctx, req.State, resp.Identity)...)
 	trigger, err := r.client.RunTriggers.GetByID(ctx, state.ID.ValueString())
 	if terrakube.IsNotFound(err) {
 		resp.State.RemoveResource(ctx)
@@ -97,6 +102,7 @@ func (r *WorkspaceRunTriggerResource) Read(ctx context.Context, req resource.Rea
 	}
 	setWorkspaceRunTriggerState(&state, trigger)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &state)...)
+	resp.Diagnostics.Append(workspaceRunTriggerResourceIdentity.set(ctx, resp.State, resp.Identity)...)
 }
 
 func (r *WorkspaceRunTriggerResource) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {
@@ -139,6 +145,7 @@ func (r *WorkspaceRunTriggerResource) Update(ctx context.Context, req resource.U
 	}
 	setWorkspaceRunTriggerState(&plan, trigger)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
+	resp.Diagnostics.Append(workspaceRunTriggerResourceIdentity.set(ctx, resp.State, resp.Identity)...)
 }
 
 func (r *WorkspaceRunTriggerResource) Delete(ctx context.Context, req resource.DeleteRequest, resp *resource.DeleteResponse) {
@@ -151,7 +158,17 @@ func (r *WorkspaceRunTriggerResource) Delete(ctx context.Context, req resource.D
 	reportDeleteError(&resp.Diagnostics, "deleting workspace run trigger", err)
 }
 
+// workspaceRunTriggerResourceIdentity identifies the resource by the parts of its import ID.
+var workspaceRunTriggerResourceIdentity = resourceIdentity{"id"}
+
+func (r *WorkspaceRunTriggerResource) IdentitySchema(_ context.Context, _ resource.IdentitySchemaRequest, resp *resource.IdentitySchemaResponse) {
+	workspaceRunTriggerResourceIdentity.schema(resp)
+}
+
 func (r *WorkspaceRunTriggerResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
+	if workspaceRunTriggerResourceIdentity.importFromIdentity(ctx, req, resp) {
+		return
+	}
 	resource.ImportStatePassthroughID(ctx, path.Root("id"), req, resp)
 }
 

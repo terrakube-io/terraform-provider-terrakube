@@ -26,6 +26,7 @@ var (
 	_ resource.Resource                = &RegistryProviderVersionResource{}
 	_ resource.ResourceWithConfigure   = &RegistryProviderVersionResource{}
 	_ resource.ResourceWithImportState = &RegistryProviderVersionResource{}
+	_ resource.ResourceWithIdentity    = &RegistryProviderVersionResource{}
 )
 
 // protocolPattern is a plugin protocol version such as 5.0 or 6.0.
@@ -251,6 +252,7 @@ func (r *RegistryProviderVersionResource) Create(ctx context.Context, req resour
 
 	plan.setFromAPI(created)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
+	resp.Diagnostics.Append(registryProviderVersionResourceIdentity.set(ctx, resp.State, resp.Identity)...)
 }
 
 func (r *RegistryProviderVersionResource) Read(ctx context.Context, req resource.ReadRequest, resp *resource.ReadResponse) {
@@ -259,6 +261,9 @@ func (r *RegistryProviderVersionResource) Read(ctx context.Context, req resource
 	if resp.Diagnostics.HasError() {
 		return
 	}
+	// Set the identity before anything can remove the resource: the framework rejects a read
+	// that ends without one, also when the resource is gone.
+	resp.Diagnostics.Append(registryProviderVersionResourceIdentity.set(ctx, req.State, resp.Identity)...)
 
 	version, err := r.client.ProviderVersions.Get(ctx, state.OrganizationId.ValueString(), state.ProviderId.ValueString(), state.ID.ValueString())
 	if terrakube.IsNotFound(err) {
@@ -273,6 +278,7 @@ func (r *RegistryProviderVersionResource) Read(ctx context.Context, req resource
 
 	state.setFromAPI(version)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &state)...)
+	resp.Diagnostics.Append(registryProviderVersionResourceIdentity.set(ctx, resp.State, resp.Identity)...)
 }
 
 func (r *RegistryProviderVersionResource) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {
@@ -305,6 +311,7 @@ func (r *RegistryProviderVersionResource) Update(ctx context.Context, req resour
 
 	plan.setFromAPI(updated)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
+	resp.Diagnostics.Append(registryProviderVersionResourceIdentity.set(ctx, resp.State, resp.Identity)...)
 }
 
 func (r *RegistryProviderVersionResource) Delete(ctx context.Context, req resource.DeleteRequest, resp *resource.DeleteResponse) {
@@ -318,7 +325,17 @@ func (r *RegistryProviderVersionResource) Delete(ctx context.Context, req resour
 	reportDeleteError(&resp.Diagnostics, "deleting registry provider version", err)
 }
 
+// registryProviderVersionResourceIdentity identifies the resource by the parts of its import ID.
+var registryProviderVersionResourceIdentity = resourceIdentity{"organization_id", "provider_id", "id"}
+
+func (r *RegistryProviderVersionResource) IdentitySchema(_ context.Context, _ resource.IdentitySchemaRequest, resp *resource.IdentitySchemaResponse) {
+	registryProviderVersionResourceIdentity.schema(resp)
+}
+
 func (r *RegistryProviderVersionResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
+	if registryProviderVersionResourceIdentity.importFromIdentity(ctx, req, resp) {
+		return
+	}
 	idParts := strings.Split(req.ID, ",")
 	if len(idParts) != 3 || idParts[0] == "" || idParts[1] == "" || idParts[2] == "" {
 		resp.Diagnostics.AddError(

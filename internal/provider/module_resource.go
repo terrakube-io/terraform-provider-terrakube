@@ -18,6 +18,7 @@ import (
 // Ensure provider defined types fully satisfy framework interfaces.
 var _ resource.Resource = &ModuleResource{}
 var _ resource.ResourceWithImportState = &ModuleResource{}
+var _ resource.ResourceWithIdentity = &ModuleResource{}
 
 type ModuleResource struct {
 	client *terrakube.Client
@@ -140,6 +141,7 @@ func (r *ModuleResource) Create(ctx context.Context, req resource.CreateRequest,
 
 	tflog.Info(ctx, "Module Resource Created", map[string]any{"success": true})
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
+	resp.Diagnostics.Append(moduleResourceIdentity.set(ctx, resp.State, resp.Identity)...)
 }
 
 func (r *ModuleResource) Read(ctx context.Context, req resource.ReadRequest, resp *resource.ReadResponse) {
@@ -148,6 +150,9 @@ func (r *ModuleResource) Read(ctx context.Context, req resource.ReadRequest, res
 	if resp.Diagnostics.HasError() {
 		return
 	}
+	// Set the identity before anything can remove the resource: the framework rejects a read
+	// that ends without one, also when the resource is gone.
+	resp.Diagnostics.Append(moduleResourceIdentity.set(ctx, req.State, resp.Identity)...)
 
 	module, err := r.client.Modules.Get(ctx, state.OrganizationId.ValueString(), state.ID.ValueString())
 	if terrakube.IsNotFound(err) {
@@ -182,6 +187,7 @@ func (r *ModuleResource) Read(ctx context.Context, req resource.ReadRequest, res
 	}
 
 	resp.Diagnostics.Append(resp.State.Set(ctx, &state)...)
+	resp.Diagnostics.Append(moduleResourceIdentity.set(ctx, resp.State, resp.Identity)...)
 }
 
 func (r *ModuleResource) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {
@@ -229,6 +235,7 @@ func (r *ModuleResource) Update(ctx context.Context, req resource.UpdateRequest,
 	}
 
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
+	resp.Diagnostics.Append(moduleResourceIdentity.set(ctx, resp.State, resp.Identity)...)
 }
 
 func (r *ModuleResource) Delete(ctx context.Context, req resource.DeleteRequest, resp *resource.DeleteResponse) {
@@ -260,7 +267,17 @@ func moduleRelationships(model ModuleResourceModel) map[string]terrakube.Relatio
 
 // ImportState accepts "organization_id,id": Read needs the organization ID to
 // build the module URL, so importing the module ID alone cannot work.
+// moduleResourceIdentity identifies the resource by the parts of its import ID.
+var moduleResourceIdentity = resourceIdentity{"organization_id", "id"}
+
+func (r *ModuleResource) IdentitySchema(_ context.Context, _ resource.IdentitySchemaRequest, resp *resource.IdentitySchemaResponse) {
+	moduleResourceIdentity.schema(resp)
+}
+
 func (r *ModuleResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
+	if moduleResourceIdentity.importFromIdentity(ctx, req, resp) {
+		return
+	}
 	idParts := strings.Split(req.ID, ",")
 
 	if len(idParts) != 2 || idParts[0] == "" || idParts[1] == "" {

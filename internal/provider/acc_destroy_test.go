@@ -80,7 +80,16 @@ func testAccOrganizationGone(rs *terraform.ResourceState) (bool, error) {
 
 // testAccAPIGet calls the Terrakube API the acceptance tests run against.
 func testAccAPIGet(path string) (int, []byte, error) {
-	request, err := http.NewRequest(http.MethodGet, os.Getenv("TERRAKUBE_ENDPOINT")+path, nil)
+	return testAccAPIRequest(http.MethodGet, path)
+}
+
+// testAccAPIDelete deletes an object through the Terrakube API, as a change outside Terraform.
+func testAccAPIDelete(path string) (int, []byte, error) {
+	return testAccAPIRequest(http.MethodDelete, path)
+}
+
+func testAccAPIRequest(method, path string) (int, []byte, error) {
+	request, err := http.NewRequest(method, os.Getenv("TERRAKUBE_ENDPOINT")+path, nil)
 	if err != nil {
 		return 0, nil, err
 	}

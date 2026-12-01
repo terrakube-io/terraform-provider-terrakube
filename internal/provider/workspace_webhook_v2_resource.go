@@ -21,6 +21,7 @@ import (
 // Ensure provider defined types fully satisfy framework interfaces.
 var _ resource.Resource = &WorkspaceWebhookV2Resource{}
 var _ resource.ResourceWithImportState = &WorkspaceWebhookV2Resource{}
+var _ resource.ResourceWithIdentity = &WorkspaceWebhookV2Resource{}
 
 type WorkspaceWebhookV2Resource struct {
 	client *terrakube.Client
@@ -139,6 +140,7 @@ func (r *WorkspaceWebhookV2Resource) Create(ctx context.Context, req resource.Cr
 	tflog.Info(ctx, "Workspace Webhook Resource Created", map[string]any{"success": true})
 
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
+	resp.Diagnostics.Append(workspaceWebhookV2ResourceIdentity.set(ctx, resp.State, resp.Identity)...)
 }
 
 func (r *WorkspaceWebhookV2Resource) Read(ctx context.Context, req resource.ReadRequest, resp *resource.ReadResponse) {
@@ -147,6 +149,9 @@ func (r *WorkspaceWebhookV2Resource) Read(ctx context.Context, req resource.Read
 	if resp.Diagnostics.HasError() {
 		return
 	}
+	// Set the identity before anything can remove the resource: the framework rejects a read
+	// that ends without one, also when the resource is gone.
+	resp.Diagnostics.Append(workspaceWebhookV2ResourceIdentity.set(ctx, req.State, resp.Identity)...)
 
 	webhook, err := r.client.Webhooks.Get(ctx, state.OrganizationId.ValueString(), state.WorkspaceId.ValueString(), state.ID.ValueString())
 	if terrakube.IsNotFound(err) {
@@ -163,6 +168,7 @@ func (r *WorkspaceWebhookV2Resource) Read(ctx context.Context, req resource.Read
 	state.MigratedV2 = types.BoolValue(webhook.MigratedV2)
 
 	resp.Diagnostics.Append(resp.State.Set(ctx, &state)...)
+	resp.Diagnostics.Append(workspaceWebhookV2ResourceIdentity.set(ctx, resp.State, resp.Identity)...)
 	if resp.Diagnostics.HasError() {
 		return
 	}
@@ -202,6 +208,7 @@ func (r *WorkspaceWebhookV2Resource) Update(ctx context.Context, req resource.Up
 	plan.MigratedV2 = types.BoolValue(webhook.MigratedV2)
 
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
+	resp.Diagnostics.Append(workspaceWebhookV2ResourceIdentity.set(ctx, resp.State, resp.Identity)...)
 }
 
 func (r *WorkspaceWebhookV2Resource) Delete(ctx context.Context, req resource.DeleteRequest, resp *resource.DeleteResponse) {
@@ -218,7 +225,17 @@ func (r *WorkspaceWebhookV2Resource) Delete(ctx context.Context, req resource.De
 	reportDeleteError(&resp.Diagnostics, "deleting workspace webhook", err)
 }
 
+// workspaceWebhookV2ResourceIdentity identifies the resource by the parts of its import ID.
+var workspaceWebhookV2ResourceIdentity = resourceIdentity{"organization_id", "workspace_id", "id"}
+
+func (r *WorkspaceWebhookV2Resource) IdentitySchema(_ context.Context, _ resource.IdentitySchemaRequest, resp *resource.IdentitySchemaResponse) {
+	workspaceWebhookV2ResourceIdentity.schema(resp)
+}
+
 func (r *WorkspaceWebhookV2Resource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
+	if workspaceWebhookV2ResourceIdentity.importFromIdentity(ctx, req, resp) {
+		return
+	}
 	idParts := strings.Split(req.ID, ",")
 
 	if len(idParts) != 3 || idParts[0] == "" || idParts[1] == "" || idParts[2] == "" {

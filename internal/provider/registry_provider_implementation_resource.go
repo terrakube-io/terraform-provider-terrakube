@@ -19,6 +19,7 @@ var (
 	_ resource.Resource                = &RegistryProviderImplementationResource{}
 	_ resource.ResourceWithConfigure   = &RegistryProviderImplementationResource{}
 	_ resource.ResourceWithImportState = &RegistryProviderImplementationResource{}
+	_ resource.ResourceWithIdentity    = &RegistryProviderImplementationResource{}
 )
 
 type RegistryProviderImplementationResource struct {
@@ -175,6 +176,7 @@ func (r *RegistryProviderImplementationResource) Create(ctx context.Context, req
 
 	plan.setFromAPI(created)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
+	resp.Diagnostics.Append(registryProviderImplementationResourceIdentity.set(ctx, resp.State, resp.Identity)...)
 }
 
 func (r *RegistryProviderImplementationResource) Read(ctx context.Context, req resource.ReadRequest, resp *resource.ReadResponse) {
@@ -183,6 +185,9 @@ func (r *RegistryProviderImplementationResource) Read(ctx context.Context, req r
 	if resp.Diagnostics.HasError() {
 		return
 	}
+	// Set the identity before anything can remove the resource: the framework rejects a read
+	// that ends without one, also when the resource is gone.
+	resp.Diagnostics.Append(registryProviderImplementationResourceIdentity.set(ctx, req.State, resp.Identity)...)
 
 	impl, err := r.client.Implementations.Get(ctx, state.OrganizationId.ValueString(), state.ProviderId.ValueString(),
 		state.VersionId.ValueString(), state.ID.ValueString())
@@ -198,6 +203,7 @@ func (r *RegistryProviderImplementationResource) Read(ctx context.Context, req r
 
 	state.setFromAPI(impl)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &state)...)
+	resp.Diagnostics.Append(registryProviderImplementationResourceIdentity.set(ctx, resp.State, resp.Identity)...)
 }
 
 func (r *RegistryProviderImplementationResource) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {
@@ -227,6 +233,7 @@ func (r *RegistryProviderImplementationResource) Update(ctx context.Context, req
 
 	plan.setFromAPI(updated)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
+	resp.Diagnostics.Append(registryProviderImplementationResourceIdentity.set(ctx, resp.State, resp.Identity)...)
 }
 
 func (r *RegistryProviderImplementationResource) Delete(ctx context.Context, req resource.DeleteRequest, resp *resource.DeleteResponse) {
@@ -241,7 +248,17 @@ func (r *RegistryProviderImplementationResource) Delete(ctx context.Context, req
 	reportDeleteError(&resp.Diagnostics, "deleting registry provider implementation", err)
 }
 
+// registryProviderImplementationResourceIdentity identifies the resource by the parts of its import ID.
+var registryProviderImplementationResourceIdentity = resourceIdentity{"organization_id", "provider_id", "version_id", "id"}
+
+func (r *RegistryProviderImplementationResource) IdentitySchema(_ context.Context, _ resource.IdentitySchemaRequest, resp *resource.IdentitySchemaResponse) {
+	registryProviderImplementationResourceIdentity.schema(resp)
+}
+
 func (r *RegistryProviderImplementationResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
+	if registryProviderImplementationResourceIdentity.importFromIdentity(ctx, req, resp) {
+		return
+	}
 	idParts := strings.Split(req.ID, ",")
 	if len(idParts) != 4 || idParts[0] == "" || idParts[1] == "" || idParts[2] == "" || idParts[3] == "" {
 		resp.Diagnostics.AddError(

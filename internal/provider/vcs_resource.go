@@ -27,6 +27,7 @@ import (
 // Ensure provider defined types fully satisfy framework interfaces.
 var _ resource.Resource = &VcsResource{}
 var _ resource.ResourceWithImportState = &VcsResource{}
+var _ resource.ResourceWithIdentity = &VcsResource{}
 var _ resource.ResourceWithConfigValidators = &VcsResource{}
 
 type VcsResource struct {
@@ -265,6 +266,7 @@ func (r *VcsResource) Create(ctx context.Context, req resource.CreateRequest, re
 	tflog.Info(ctx, "VCS Resource Created", map[string]any{"success": true})
 
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
+	resp.Diagnostics.Append(vcsResourceIdentity.set(ctx, resp.State, resp.Identity)...)
 }
 
 func (r *VcsResource) Read(ctx context.Context, req resource.ReadRequest, resp *resource.ReadResponse) {
@@ -273,6 +275,9 @@ func (r *VcsResource) Read(ctx context.Context, req resource.ReadRequest, resp *
 	if resp.Diagnostics.HasError() {
 		return
 	}
+	// Set the identity before anything can remove the resource: the framework rejects a read
+	// that ends without one, also when the resource is gone.
+	resp.Diagnostics.Append(vcsResourceIdentity.set(ctx, req.State, resp.Identity)...)
 
 	vcs, err := r.client.VCS.Get(ctx, state.OrganizationId.ValueString(), state.ID.ValueString())
 	if terrakube.IsNotFound(err) {
@@ -297,6 +302,7 @@ func (r *VcsResource) Read(ctx context.Context, req resource.ReadRequest, resp *
 	state.Status = types.StringValue(vcs.Status)
 
 	resp.Diagnostics.Append(resp.State.Set(ctx, &state)...)
+	resp.Diagnostics.Append(vcsResourceIdentity.set(ctx, resp.State, resp.Identity)...)
 	if resp.Diagnostics.HasError() {
 		return
 	}
@@ -367,6 +373,7 @@ func (r *VcsResource) Update(ctx context.Context, req resource.UpdateRequest, re
 	}
 
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
+	resp.Diagnostics.Append(vcsResourceIdentity.set(ctx, resp.State, resp.Identity)...)
 }
 
 func (r *VcsResource) Delete(ctx context.Context, req resource.DeleteRequest, resp *resource.DeleteResponse) {
@@ -380,7 +387,17 @@ func (r *VcsResource) Delete(ctx context.Context, req resource.DeleteRequest, re
 	reportDeleteError(&resp.Diagnostics, "deleting vcs connection", err)
 }
 
+// vcsResourceIdentity identifies the resource by the parts of its import ID.
+var vcsResourceIdentity = resourceIdentity{"organization_id", "id"}
+
+func (r *VcsResource) IdentitySchema(_ context.Context, _ resource.IdentitySchemaRequest, resp *resource.IdentitySchemaResponse) {
+	vcsResourceIdentity.schema(resp)
+}
+
 func (r *VcsResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
+	if vcsResourceIdentity.importFromIdentity(ctx, req, resp) {
+		return
+	}
 	idParts := strings.Split(req.ID, ",")
 
 	if len(idParts) != 2 || idParts[0] == "" || idParts[1] == "" {

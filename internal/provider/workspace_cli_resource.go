@@ -20,6 +20,7 @@ import (
 var (
 	_ resource.Resource                = &WorkspaceCliResource{}
 	_ resource.ResourceWithImportState = &WorkspaceCliResource{}
+	_ resource.ResourceWithIdentity    = &WorkspaceCliResource{}
 )
 
 type WorkspaceCliResource struct {
@@ -172,6 +173,7 @@ func (r *WorkspaceCliResource) Create(ctx context.Context, req resource.CreateRe
 
 	tflog.Info(ctx, "Workspace Cli Resource Created", map[string]any{"success": true})
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
+	resp.Diagnostics.Append(workspaceCliResourceIdentity.set(ctx, resp.State, resp.Identity)...)
 }
 
 func (r *WorkspaceCliResource) Read(ctx context.Context, req resource.ReadRequest, resp *resource.ReadResponse) {
@@ -180,6 +182,9 @@ func (r *WorkspaceCliResource) Read(ctx context.Context, req resource.ReadReques
 	if resp.Diagnostics.HasError() {
 		return
 	}
+	// Set the identity before anything can remove the resource: the framework rejects a read
+	// that ends without one, also when the resource is gone.
+	resp.Diagnostics.Append(workspaceCliResourceIdentity.set(ctx, req.State, resp.Identity)...)
 
 	workspace, err := r.client.Workspaces.Get(ctx, state.OrganizationId.ValueString(), state.ID.ValueString())
 	if terrakube.IsNotFound(err) {
@@ -196,6 +201,7 @@ func (r *WorkspaceCliResource) Read(ctx context.Context, req resource.ReadReques
 	setWorkspaceCliState(&state, workspace)
 
 	resp.Diagnostics.Append(resp.State.Set(ctx, &state)...)
+	resp.Diagnostics.Append(workspaceCliResourceIdentity.set(ctx, resp.State, resp.Identity)...)
 }
 
 func (r *WorkspaceCliResource) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {
@@ -255,6 +261,7 @@ func (r *WorkspaceCliResource) Update(ctx context.Context, req resource.UpdateRe
 	setWorkspaceCliState(&plan, workspace)
 
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
+	resp.Diagnostics.Append(workspaceCliResourceIdentity.set(ctx, resp.State, resp.Identity)...)
 }
 
 // Delete marks the workspace as deleted, as the Terrakube UI does, and renames it so the name can
@@ -292,7 +299,17 @@ func (r *WorkspaceCliResource) Delete(ctx context.Context, req resource.DeleteRe
 	tflog.Info(ctx, "Workspace Cli Resource deleted", map[string]any{"success": true})
 }
 
+// workspaceCliResourceIdentity identifies the resource by the parts of its import ID.
+var workspaceCliResourceIdentity = resourceIdentity{"organization_id", "id"}
+
+func (r *WorkspaceCliResource) IdentitySchema(_ context.Context, _ resource.IdentitySchemaRequest, resp *resource.IdentitySchemaResponse) {
+	workspaceCliResourceIdentity.schema(resp)
+}
+
 func (r *WorkspaceCliResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
+	if workspaceCliResourceIdentity.importFromIdentity(ctx, req, resp) {
+		return
+	}
 	idParts := strings.Split(req.ID, ",")
 
 	if len(idParts) != 2 || idParts[0] == "" || idParts[1] == "" {
