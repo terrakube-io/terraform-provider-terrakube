@@ -30,13 +30,14 @@ on:
         description: 'With versions empty: also test the latest release of the previous minor.'
         required: false
         type: boolean
-        default: true
+        default: false
 
 permissions: {}
 
 env:
-  # Whether the weekly schedule also tests the latest release of the previous minor.
-  INCLUDE_PREVIOUS_MINOR: 'true'
+  # Whether the weekly schedule also tests the latest release of the previous minor. Off: Terrakube
+  # maintains only its latest stable version, and the provider supports only that (#309).
+  INCLUDE_PREVIOUS_MINOR: 'false'
 
 jobs:
   versions:

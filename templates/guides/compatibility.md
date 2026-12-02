@@ -17,8 +17,8 @@ Terrakube can change its API in any release, and the provider is released separa
 Earlier releases did not record a server version.
 
 The provider's acceptance tests run against the Terrakube version in the first row on every pull
-request, and every week against the latest Terrakube release and the latest release of the
-previous minor.
+request, and every week against the latest Terrakube release. Terrakube maintains only its latest
+stable version, so older minor releases are not tested.
 
 Releases after 0.34.0 are built on
 [terrakube-go](https://github.com/terrakube-io/terrakube-go) v1.5.0, which targets Terrakube 2.34.1:
