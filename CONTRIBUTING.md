@@ -78,8 +78,9 @@ The `Acceptance` workflow runs:
   the code. Renovate updates the pin when Terrakube releases. The pin is the version listed in
   `templates/guides/compatibility.md`: when it moves to a new minor, update the guide in the same
   pull request. The check is not required yet.
-- every week, against the latest Terrakube release and, while `INCLUDE_PREVIOUS_MINOR` is
-  `'true'`, the latest release of the previous minor. A failure opens an issue.
+- every week, against the latest Terrakube release. A failure opens an issue. Terrakube maintains
+  only its latest stable version, so `INCLUDE_PREVIOUS_MINOR` is `'false'`. Set it to `'true'` to
+  also test the latest release of the previous minor, or tick the option on a manual run.
 
 `scripts/acceptance.sh versions pinned` and `scripts/acceptance.sh versions latest [previous]`
 print the versions the workflow picks, so you can check them locally (needs `jq` and `gh`).
