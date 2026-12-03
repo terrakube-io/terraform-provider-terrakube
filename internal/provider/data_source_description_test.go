@@ -7,11 +7,9 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
 )
 
-// Data sources without a description. #262 adds the one for output. An entry that is no longer
-// needed fails the test, so the list can only shrink.
-var dataSourcesWithoutDescription = map[string]bool{
-	"terrakube_output": true,
-}
+// Data sources without a description. An entry that is no longer needed fails the test, so the
+// list can only shrink.
+var dataSourcesWithoutDescription = map[string]bool{}
 
 // TestDataSourceSchemas_HaveDescription fails when a data source has no description, since its
 // docs page would then start with the attribute list.

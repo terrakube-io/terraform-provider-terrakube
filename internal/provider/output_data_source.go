@@ -49,22 +49,25 @@ func (d *OutputDataSource) Metadata(_ context.Context, req datasource.MetadataRe
 
 func (d *OutputDataSource) Schema(_ context.Context, _ datasource.SchemaRequest, resp *datasource.SchemaResponse) {
 	resp.Schema = schema.Schema{
+		MarkdownDescription: "Reads the outputs of the latest run of a workspace, by organization and workspace name. " +
+			"Every output is stored in state, sensitive ones included. To pass a sensitive output to a provider " +
+			"configuration or a write-only argument without storing it, use the `terrakube_output` ephemeral resource instead.",
 		Attributes: map[string]schema.Attribute{
 			"workspace": schema.StringAttribute{
 				Required:    true,
-				Description: "Workspace Name",
+				Description: "Name of the workspace.",
 			},
 			"organization": schema.StringAttribute{
 				Required:    true,
-				Description: "Organization Name",
+				Description: "Name of the organization the workspace belongs to.",
 			},
 			"values": schema.DynamicAttribute{
-				Description: `Values of the workspace outputs.`,
+				Description: "Every output of the workspace, sensitive ones included, as an object. Null when the workspace has no run with outputs yet.",
 				Computed:    true,
 				Sensitive:   true,
 			},
 			"nonsensitive_values": schema.DynamicAttribute{
-				Description: `Non-sensitive values of the workspace outputs.`,
+				Description: "The outputs that are not sensitive, as an object. Unlike `values`, it is not marked sensitive, so its values show in the plan.",
 				Computed:    true,
 			},
 		},
