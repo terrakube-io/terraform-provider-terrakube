@@ -12,7 +12,7 @@ set -uo pipefail
 cli=${1:?usage: scripts/validate-examples.sh <terraform|tofu> [example directory ...]}
 shift
 
-cd "$(dirname "$0")/.."
+cd "$(dirname "$0")/.." || exit 1
 
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
@@ -33,7 +33,7 @@ EOF
 if [ "$#" -gt 0 ]; then
   dirs=("$@")
 else
-  dirs=(examples/resources/*/ examples/data-sources/*/ examples/ephemeral-resources/*/)
+  dirs=(examples/resources/*/ examples/data-sources/*/ examples/ephemeral-resources/*/ examples/guides/*/)
 fi
 
 failed=0
@@ -52,7 +52,7 @@ for dir in "${dirs[@]}"; do
     echo "FAIL $name"
     # Skip the dev_overrides warning and show from the first error on.
     errors=$(echo "$output" | awk '/Error:/ {found = 1} found')
-    echo "${errors:-$output}" | sed 's/^/     /'
+    while IFS= read -r line; do echo "     $line"; done <<<"${errors:-$output}"
   fi
 done
 

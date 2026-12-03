@@ -9,6 +9,9 @@ description: |-
 Use the Terrakube provider to manage [Terrakube](https://docs.terrakube.io) as code: organizations, projects,
 workspaces and their variables, teams and access, VCS connections, modules, policies and notifications.
 
+New to the provider? [Getting started](https://registry.terraform.io/providers/terrakube-io/terrakube/latest/docs/guides/getting-started) builds a VCS workspace with
+its variables and a webhook, step by step.
+
 The provider talks to the Terrakube API, so it needs the API endpoint and a token. Each Terrakube server
 version is supported by specific provider releases; see
 [Supported Terrakube versions](https://registry.terraform.io/providers/terrakube-io/terrakube/latest/docs/guides/compatibility).

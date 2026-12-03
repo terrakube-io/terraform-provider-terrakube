@@ -1,0 +1,95 @@
+---
+page_title: "Getting started"
+subcategory: ""
+description: |-
+  Create an organization, a project, a VCS workspace, its variables and a webhook with the Terrakube provider.
+---
+
+# Getting started
+
+This guide builds a workspace that runs OpenTofu from a GitHub repository, step by step. Each
+step is one file of the configuration; together they form a complete configuration you can
+apply. The order is: an organization, a project, a template, a VCS connection, a workspace, its
+variables, and a webhook that starts runs when you push.
+
+Configure the provider first, as described in [Authentication](https://registry.terraform.io/providers/terrakube-io/terrakube/latest/docs#authentication). The
+examples use `TERRAKUBE_ENDPOINT` and `TERRAKUBE_TOKEN`, so the `provider` block is empty.
+
+## 1. Organization and team
+
+An organization holds everything else. Permissions in Terrakube are per organization and per
+team: the groups in your token can create an organization, but managing workspaces, VCS
+connections or variables inside it needs a team named after one of your groups, with the matching
+`manage_*` permissions. Create that team in the same configuration.
+
+{{ tffile "examples/guides/getting-started/1-organization.tf" }}
+
+Replace `TERRAKUBE_ADMIN` with a group from your token.
+
+## 2. Project
+
+A project groups related workspaces. It is optional, but it lets you give a team access to all of
+them at once with `terrakube_project_access`.
+
+{{ tffile "examples/guides/getting-started/2-project.tf" }}
+
+## 3. Template
+
+A template defines the job a run executes, such as plan and then apply. Every new organization
+gets default templates, so read one with a data source instead of writing your own.
+
+{{ tffile "examples/guides/getting-started/3-template.tf" }}
+
+## 4. VCS connection
+
+A VCS connection lets Terrakube read private repositories and register webhooks. This one uses a
+GitHub OAuth app. The client secret goes through a [write-only argument](https://registry.terraform.io/providers/terrakube-io/terrakube/latest/docs/guides/write-only-arguments),
+so it never reaches the state.
+
+{{ tffile "examples/guides/getting-started/4-vcs.tf" }}
+
+After the apply, the connection's `status` is `PENDING`. Open its `connect_url` in a browser and
+authorize the app; Terrakube can't clone private repositories or register webhooks until then.
+
+## 5. Workspace
+
+A VCS workspace runs the configuration in a folder of a repository. `vcs_id` is the connection from
+the previous step; leave it out for a public repository.
+
+{{ tffile "examples/guides/getting-started/5-workspace.tf" }}
+
+## 6. Variables
+
+`TERRAFORM` variables are passed to the configuration as input variables. `ENV` variables are set
+in the environment of the run, which is how most providers read credentials. Use `value_wo` for a
+secret, so it is sent to Terrakube but never stored in the state.
+
+{{ tffile "examples/guides/getting-started/6-variables.tf" }}
+
+## 7. Webhook
+
+Creating a VCS workspace doesn't register a webhook in the repository, so a push doesn't start a
+run yet. Add a webhook and the events that should start a run. The VCS connection must be
+authorized first, since Terrakube registers the webhook through it.
+
+{{ tffile "examples/guides/getting-started/7-webhook.tf" }}
+
+## Apply it
+
+Set the two secrets as environment variables, so they don't end up in a file, and apply:
+
+```shell
+export TF_VAR_github_client_secret="..."
+export TF_VAR_cloud_api_token="..."
+terraform apply   # or: tofu apply
+```
+
+## Next steps
+
+- Give other teams access with `terrakube_workspace_access` or `terrakube_project_access`.
+- Run a pull request plan with a second `terrakube_workspace_webhook_event` for `PULL_REQUEST`
+  events and the default "Plan" template.
+- Read the outputs of this workspace from another one with the `terrakube_output` ephemeral
+  resource.
+- Bring objects you created in the UI under management, as described in
+  [Importing resources](https://registry.terraform.io/providers/terrakube-io/terrakube/latest/docs/guides/importing-resources).
