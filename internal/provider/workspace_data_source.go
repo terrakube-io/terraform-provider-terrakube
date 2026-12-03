@@ -2,7 +2,6 @@ package provider
 
 import (
 	"context"
-	"fmt"
 
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
 	"github.com/hashicorp/terraform-plugin-framework/datasource/schema"
@@ -155,59 +154,50 @@ func (d *WorkspaceDataSource) Read(ctx context.Context, req datasource.ReadReque
 		return
 	}
 
-	orgs, err := d.client.Organizations.List(ctx, &terrakube.ListOptions{Filter: "name==" + state.Organization.ValueString()})
+	orgs, err := d.client.Organizations.List(ctx, &terrakube.ListOptions{Filter: "name==" + rsqlQuote(state.Organization.ValueString())})
 	if err != nil {
 		reportClientError(&resp.Diagnostics, "reading organization", err)
 		return
 	}
-
-	if len(orgs) == 0 {
-		resp.Diagnostics.AddError(fmt.Sprintf("Organization %s not found!", state.Organization.String()), state.Organization.String())
+	organization := findSingleByNameIn(&resp.Diagnostics, "organization", state.Organization.ValueString(), "", orgs,
+		func(e *terrakube.Organization) string { return e.Name })
+	if organization == nil {
 		return
 	}
+	state.OrganizationID = types.StringValue(organization.ID)
 
-	for _, organization := range orgs {
-		state.OrganizationID = types.StringValue(organization.ID)
-		state.ID = types.StringValue(organization.ID)
-		state.Description = types.StringPointerValue(organization.Description)
-	}
-
-	// now try to find the workspace
-	workspaces, err := d.client.Workspaces.List(ctx, state.OrganizationID.ValueString(), &terrakube.ListOptions{Filter: "name==" + state.Name.ValueString()})
+	workspaces, err := d.client.Workspaces.List(ctx, organization.ID, &terrakube.ListOptions{Filter: "name==" + rsqlQuote(state.Name.ValueString())})
 	if err != nil {
 		reportClientError(&resp.Diagnostics, "reading workspace", err)
 		return
 	}
-
-	if len(workspaces) == 0 {
-		resp.Diagnostics.AddError(fmt.Sprintf("Workspace %s not found!", state.Name.String()), state.Name.String())
+	data := findSingleByNameIn(&resp.Diagnostics, "workspace", state.Name.ValueString(), " in organization "+state.Organization.ValueString(), workspaces,
+		func(e *terrakube.Workspace) string { return e.Name })
+	if data == nil {
 		return
 	}
-
-	for _, data := range workspaces {
-		state.ID = types.StringValue(data.ID)
-		state.Description = types.StringPointerValue(data.Description)
-		state.Source = types.StringValue(data.Source)
-		state.Branch = types.StringValue(data.Branch)
-		state.Folder = types.StringValue(data.Folder)
-		state.TemplateID = types.StringValue(data.TemplateID)
-		state.IaCType = types.StringValue(data.IaCType)
-		state.IaCVersion = types.StringValue(data.IaCVersion)
-		state.ExecutionMode = types.StringValue(data.ExecutionMode)
-		state.Deleted = types.BoolValue(data.Deleted)
-		state.RestrictApplyToConfiguredBranch = types.BoolPointerValue(data.RestrictApplyToConfiguredBranch)
-		state.RequireApproveToApply = types.BoolPointerValue(data.RequireApproveToApply)
-		state.AllowRemoteApply = types.BoolValue(data.AllowRemoteApply)
-		if data.Vcs != nil {
-			state.VCSID = types.StringValue(data.Vcs.ID)
-		}
-		if data.SSH != nil {
-			state.SSHID = types.StringValue(data.SSH.ID)
-		}
-		state.ModuleSshKey = types.StringPointerValue(data.ModuleSSHKey)
-		state.PolicyComplianceStatus = types.StringValue(workspacePolicyComplianceStatus(data))
-		state.GlobalRemoteState, state.SharedIDs = workspaceRemoteStateValues(data)
+	state.ID = types.StringValue(data.ID)
+	state.Description = types.StringPointerValue(data.Description)
+	state.Source = types.StringValue(data.Source)
+	state.Branch = types.StringValue(data.Branch)
+	state.Folder = types.StringValue(data.Folder)
+	state.TemplateID = types.StringValue(data.TemplateID)
+	state.IaCType = types.StringValue(data.IaCType)
+	state.IaCVersion = types.StringValue(data.IaCVersion)
+	state.ExecutionMode = types.StringValue(data.ExecutionMode)
+	state.Deleted = types.BoolValue(data.Deleted)
+	state.RestrictApplyToConfiguredBranch = types.BoolPointerValue(data.RestrictApplyToConfiguredBranch)
+	state.RequireApproveToApply = types.BoolPointerValue(data.RequireApproveToApply)
+	state.AllowRemoteApply = types.BoolValue(data.AllowRemoteApply)
+	if data.Vcs != nil {
+		state.VCSID = types.StringValue(data.Vcs.ID)
 	}
+	if data.SSH != nil {
+		state.SSHID = types.StringValue(data.SSH.ID)
+	}
+	state.ModuleSshKey = types.StringPointerValue(data.ModuleSSHKey)
+	state.PolicyComplianceStatus = types.StringValue(workspacePolicyComplianceStatus(data))
+	state.GlobalRemoteState, state.SharedIDs = workspaceRemoteStateValues(data)
 
 	resp.Diagnostics.Append(resp.State.Set(ctx, &state)...)
 }

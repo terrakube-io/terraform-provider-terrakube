@@ -2,7 +2,6 @@ package provider
 
 import (
 	"context"
-	"fmt"
 
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
 	"github.com/hashicorp/terraform-plugin-framework/datasource/schema"
@@ -125,31 +124,29 @@ func (d *PolicySetDataSource) Read(ctx context.Context, req datasource.ReadReque
 	}
 
 	// 1. Resolve Organization ID
-	orgs, err := d.client.Organizations.List(ctx, &terrakube.ListOptions{Filter: "name==" + state.Organization.ValueString()})
+	orgs, err := d.client.Organizations.List(ctx, &terrakube.ListOptions{Filter: "name==" + rsqlQuote(state.Organization.ValueString())})
 	if err != nil {
 		reportClientError(&resp.Diagnostics, "reading organization", err)
 		return
 	}
-	if len(orgs) == 0 {
-		resp.Diagnostics.AddError("Organization Not Found", fmt.Sprintf("Organization %s was not found.", state.Organization.ValueString()))
+	orgData := findSingleByNameIn(&resp.Diagnostics, "organization", state.Organization.ValueString(), "", orgs,
+		func(e *terrakube.Organization) string { return e.Name })
+	if orgData == nil {
 		return
 	}
-
-	orgData := orgs[0]
 	state.OrganizationId = types.StringValue(orgData.ID)
 
 	// 2. Query Policy Set by name
-	policySets, err := d.client.PolicySets.List(ctx, orgData.ID, &terrakube.ListOptions{Filter: "name==" + state.Name.ValueString()})
+	policySets, err := d.client.PolicySets.List(ctx, orgData.ID, &terrakube.ListOptions{Filter: "name==" + rsqlQuote(state.Name.ValueString())})
 	if err != nil {
 		reportClientError(&resp.Diagnostics, "reading policy set", err)
 		return
 	}
-	if len(policySets) == 0 {
-		resp.Diagnostics.AddError("Policy Set Not Found", fmt.Sprintf("Policy Set %s was not found in organization %s.", state.Name.ValueString(), state.Organization.ValueString()))
+	data := findSingleByNameIn(&resp.Diagnostics, "policy set", state.Name.ValueString(), " in organization "+state.Organization.ValueString(), policySets,
+		func(e *terrakube.PolicySet) string { return stringOrEmpty(e.Name) })
+	if data == nil {
 		return
 	}
-
-	data := policySets[0]
 	state.ID = types.StringValue(data.ID)
 	state.Name = types.StringValue(stringOrEmpty(data.Name))
 	state.Description = types.StringPointerValue(data.Description)
