@@ -385,7 +385,7 @@ func (r *WorkspaceVcsResource) Delete(ctx context.Context, req resource.DeleteRe
 	attributes.createString("executionMode", data.ExecutionMode)
 	attributes.createBool("allowRemoteApply", data.AllowRemoteApply)
 
-	_, err = r.client.Workspaces.UpdateFields(ctx, data.OrganizationId.ValueString(), data.ID.ValueString(), terrakube.Patch{Attributes: attributes})
+	_, err = r.client.Workspaces.UpdateFields(ctx, data.OrganizationId.ValueString(), data.ID.ValueString(), terrakube.Patch{Attributes: attributes, Relationships: softDeleteWorkspaceRelationships()})
 	if patchFailed(err) && !terrakube.IsNotFound(err) {
 		reportClientError(&resp.Diagnostics, "deleting workspace vcs", err)
 		return

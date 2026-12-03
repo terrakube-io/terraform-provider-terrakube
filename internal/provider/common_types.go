@@ -138,6 +138,18 @@ func stringOrEmpty(value *string) string {
 	return *value
 }
 
+// softDeleteWorkspaceRelationships clears the workspace's links to other objects. Deleting a
+// workspace only marks it deleted, and Terrakube refuses to delete a project, VCS connection,
+// SSH key or agent that a deleted workspace still links to (409 Conflict).
+func softDeleteWorkspaceRelationships() map[string]terrakube.Relationship {
+	return map[string]terrakube.Relationship{
+		"project": {},
+		"vcs":     {},
+		"ssh":     {},
+		"agent":   {},
+	}
+}
+
 // addWorkspaceRelationship links the workspace to the object with the given id, of type name, when
 // the id is known. A null id is never sent, so an existing link is kept.
 func addWorkspaceRelationship(relationships map[string]terrakube.Relationship, name string, id types.String) {
