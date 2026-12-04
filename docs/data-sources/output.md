@@ -13,9 +13,15 @@ Reads the outputs of the latest run of a workspace, by organization and workspac
 ## Example Usage
 
 ```terraform
-data "terrakube_output" "example" {
-  workspace    = "ws"
-  organization = "orgname"
+# Outputs of the latest run of the network workspace, for example to read the
+# VPC ID in another configuration.
+data "terrakube_output" "network" {
+  workspace    = "network"
+  organization = "my-organization"
+}
+
+output "vpc_id" {
+  value = data.terrakube_output.network.nonsensitive_values.vpc_id
 }
 ```
 

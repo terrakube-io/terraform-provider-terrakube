@@ -1,4 +1,4 @@
-data "terrakube_workspace" "ws" {
-  name         = "simple"
-  organization = "orgname"
+data "terrakube_workspace" "network" {
+  name         = "network"
+  organization = "my-organization"
 }

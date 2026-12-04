@@ -19,7 +19,7 @@ data "terrakube_organization" "org" {
 
 data "terrakube_vcs" "vcs" {
   organization_id = data.terrakube_organization.org.id
-  name            = "Github"
+  name            = "github"
 }
 
 data "terrakube_ssh" "ssh" {
@@ -31,7 +31,7 @@ data "terrakube_ssh" "ssh" {
 resource "terrakube_module" "vpc" {
   name            = "vpc"
   organization_id = data.terrakube_organization.org.id
-  description     = "cloudposse module"
+  description     = "AWS VPC module"
   provider_name   = "aws"
   source          = "https://github.com/terraform-aws-modules/terraform-aws-vpc.git"
 }
@@ -40,7 +40,7 @@ resource "terrakube_module" "vpc" {
 resource "terrakube_module" "vpc_private" {
   name            = "vpc_private"
   organization_id = data.terrakube_organization.org.id
-  description     = "cloudposse module"
+  description     = "AWS VPC module"
   provider_name   = "aws"
   source          = "https://github.com/terraform-aws-modules/terraform-aws-vpc.git"
   vcs_id          = data.terrakube_vcs.vcs.id
@@ -50,7 +50,7 @@ resource "terrakube_module" "vpc_private" {
 resource "terrakube_module" "vpc_private_ssh" {
   name            = "vpc_private_ssh"
   organization_id = data.terrakube_organization.org.id
-  description     = "cloudposse module"
+  description     = "AWS VPC module"
   provider_name   = "aws"
   source          = "https://github.com/terraform-aws-modules/terraform-aws-vpc.git"
   ssh_id          = data.terrakube_ssh.ssh.id

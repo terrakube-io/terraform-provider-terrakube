@@ -17,21 +17,22 @@ data "terrakube_organization" "org" {
   name = "my-organization"
 }
 
-data "terrakube_collection" "shared" {
+data "terrakube_collection" "aws_defaults" {
   organization_id = data.terrakube_organization.org.id
-  name            = "shared-settings"
+  name            = "aws-defaults"
 }
 
-data "terrakube_workspace" "ws" {
-  name         = "my-workspace"
+data "terrakube_workspace" "network" {
+  name         = "network"
   organization = data.terrakube_organization.org.name
 }
 
-resource "terrakube_collection_reference" "sample1" {
+# Runs in the network workspace get the collection's variables.
+resource "terrakube_collection_reference" "network" {
   organization_id = data.terrakube_organization.org.id
-  collection_id   = data.terrakube_collection.shared.id
-  workspace_id    = data.terrakube_workspace.ws.id
-  description     = "sample description"
+  collection_id   = data.terrakube_collection.aws_defaults.id
+  workspace_id    = data.terrakube_workspace.network.id
+  description     = "AWS defaults for the network workspace"
 }
 ```
 

@@ -13,9 +13,9 @@ Creates an Organization on Terrakube instance.
 ## Example Usage
 
 ```terraform
-resource "terrakube_organization" "organization" {
-  name           = "sample-organization"
-  description    = "sample organization description"
+resource "terrakube_organization" "platform" {
+  name           = "platform"
+  description    = "Infrastructure owned by the platform team"
   execution_mode = "remote"
   icon           = "FaBicycle:#1818ff"
 }

@@ -4,7 +4,7 @@ data "terrakube_organization" "org" {
 
 data "terrakube_project" "project" {
   organization = data.terrakube_organization.org.name
-  name         = "my-project"
+  name         = "payments"
 }
 
 data "terrakube_ssh" "module_key" {
@@ -19,18 +19,18 @@ data "terrakube_ssh" "workspace_key" {
 
 data "terrakube_self_hosted_agent" "agent" {
   organization_id = data.terrakube_organization.org.id
-  name            = "MY-SUPER-AGENT"
+  name            = "private-network"
 }
 
 data "terrakube_organization_template" "plan" {
-  name            = "plan"
+  name            = "Plan"
   organization_id = data.terrakube_organization.org.id
 }
 
-resource "terrakube_workspace_vcs" "sample1" {
+resource "terrakube_workspace_vcs" "payments_api" {
   organization_id = data.terrakube_organization.org.id
-  name            = "work-from-provider1"
-  description     = "sample"
+  name            = "payments-api"
+  description     = "Payments API, planned from the main branch"
   execution_mode  = "remote"
   repository      = "https://github.com/terrakube-io/terrakube-docker-compose.git"
   branch          = "main"
@@ -55,9 +55,9 @@ resource "terrakube_workspace_vcs" "sample1" {
 
 # Repository accessed over raw SSH instead of an OAuth VCS connection.
 # vcs_id and ssh_id are mutually exclusive.
-resource "terrakube_workspace_vcs" "sample2" {
+resource "terrakube_workspace_vcs" "over_ssh" {
   organization_id = data.terrakube_organization.org.id
-  name            = "work-from-provider2"
+  name            = "over-ssh"
   execution_mode  = "remote"
   repository      = "git@github.com:terrakube-io/terrakube-docker-compose.git"
   branch          = "main"
@@ -77,5 +77,5 @@ resource "terrakube_workspace_vcs" "network" {
   template_id         = data.terrakube_organization_template.plan.id
   iac_version         = "1.5.7"
   global_remote_state = false
-  shared_ids          = [terrakube_workspace_vcs.sample1.id]
+  shared_ids          = [terrakube_workspace_vcs.payments_api.id]
 }

@@ -17,11 +17,12 @@ data "terrakube_organization" "org" {
   name = "my-organization"
 }
 
-resource "terrakube_self_hosted_agent" "collection" {
-  name            = "MY-SUPER-AGENT"
+# An executor running in your own network. Workspaces use it through agent_id.
+resource "terrakube_self_hosted_agent" "private_network" {
+  name            = "private-network"
   organization_id = data.terrakube_organization.org.id
-  description     = "Hello World!"
-  url             = "http://localhost:8090"
+  description     = "Executor inside the private network, for runs that reach internal services"
+  url             = "http://terrakube-executor.internal:8090"
 }
 ```
 
@@ -46,6 +47,6 @@ Import is supported using the following syntax:
 The [`terraform import` command](https://developer.hashicorp.com/terraform/cli/commands/import) can be used, for example:
 
 ```shell
-# Collection can be import with organization_id,id
+# Self-hosted agent can be imported with organization_id,id
 terraform import terrakube_self_hosted_agent.example 00000000-0000-0000-0000-000000000000,00000000-0000-0000-0000-000000000000
 ```

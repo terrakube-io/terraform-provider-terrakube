@@ -14,7 +14,11 @@ Looks up an organization by name. Most other resources and data sources take the
 
 ```terraform
 data "terrakube_organization" "org" {
-  name = "simple"
+  name = "my-organization"
+}
+
+output "organization_id" {
+  value = data.terrakube_organization.org.id
 }
 ```
 
