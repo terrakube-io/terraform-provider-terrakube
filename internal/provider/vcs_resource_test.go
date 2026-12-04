@@ -443,3 +443,32 @@ func TestVcsResource_WoVersionRequiresWo(t *testing.T) {
 		})
 	}
 }
+
+// Terrakube doesn't return the connect URL, so Read works it out like the plan does. Otherwise an
+// imported connection has no connect_url to authorize it with.
+func TestVcsResource_ReadSetsConnectURL(t *testing.T) {
+	str := func(v string) tftypes.Value { return tftypes.NewValue(tftypes.String, v) }
+	h := newCrudHarness(t, crudResourceCase{
+		itemType: "vcs", collection: "/api/v1/organization/org-1/vcs",
+		newSource: func(c *http.Client, e string) resource.Resource { return &VcsResource{client: newTestClient(c, e)} },
+		create: map[string]tftypes.Value{
+			"name": str("github"), "description": str("GitHub"), "vcs_type": str("GITHUB"), "connection_type": str("OAUTH"),
+			"client_id": str("client-1"), "client_secret": str("secret"), "endpoint": str("https://github.com"),
+			"api_url": str("https://api.github.com"), "status": str("PENDING"),
+		},
+	})
+	h.createdState()
+
+	imported := h.importState(crudOrgID + "," + crudItemID)
+	if imported.Diagnostics.HasError() {
+		t.Fatalf("import: %v", imported.Diagnostics)
+	}
+	resp := h.read(imported.State)
+	if resp.Diagnostics.HasError() {
+		t.Fatalf("read: %v", resp.Diagnostics)
+	}
+	want := "https://github.com/login/oauth/authorize?client_id=client-1&allow_signup=false&scope=repo"
+	if got := h.attr(resp.State, "connect_url"); got != want {
+		t.Errorf("connect_url = %q, want %q", got, want)
+	}
+}
