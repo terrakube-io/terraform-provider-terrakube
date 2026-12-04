@@ -17,49 +17,51 @@ data "terrakube_organization" "org" {
   name = "my-organization"
 }
 
-data "terrakube_collection" "shared" {
+data "terrakube_collection" "aws_defaults" {
   organization_id = data.terrakube_organization.org.id
-  name            = "shared-settings"
+  name            = "aws-defaults"
 }
 
-resource "terrakube_collection_item" "sample1" {
+# Environment variable set in every run.
+resource "terrakube_collection_item" "region" {
   organization_id = data.terrakube_organization.org.id
-  collection_id   = data.terrakube_collection.shared.id
-  key             = "sample-env-var"
-  value           = "sample-value2222"
-  description     = "sample env var"
+  collection_id   = data.terrakube_collection.aws_defaults.id
+  key             = "AWS_REGION"
+  value           = "eu-west-1"
+  description     = "Default AWS region"
   category        = "ENV"
   sensitive       = false
   hcl             = false
 }
 
-resource "terrakube_collection_item" "sample2" {
+# Terraform variable with an HCL value, parsed as a map.
+resource "terrakube_collection_item" "default_tags" {
   organization_id = data.terrakube_organization.org.id
-  collection_id   = data.terrakube_collection.shared.id
-  key             = "sample-terra-var"
-  value           = "sample-TERRAFORM"
-  description     = "sample env var"
+  collection_id   = data.terrakube_collection.aws_defaults.id
+  key             = "default_tags"
+  value           = "{ owner = \"platform-team\", managed_by = \"terrakube\" }"
+  description     = "Tags added to every AWS resource"
   category        = "TERRAFORM"
   sensitive       = false
-  hcl             = false
+  hcl             = true
 }
 
 # Write-only value (Terraform 1.11+ / OpenTofu 1.11+): sent to Terrakube but
 # never stored in the plan or state. It must be sensitive. Bump
 # value_wo_version to push a new value.
-variable "api_token" {
+variable "datadog_api_key" {
   type      = string
   sensitive = true
   ephemeral = true
 }
 
-resource "terrakube_collection_item" "sample3" {
+resource "terrakube_collection_item" "datadog_api_key" {
   organization_id  = data.terrakube_organization.org.id
-  collection_id    = data.terrakube_collection.shared.id
-  key              = "API_TOKEN"
-  value_wo         = var.api_token
+  collection_id    = data.terrakube_collection.aws_defaults.id
+  key              = "DD_API_KEY"
+  value_wo         = var.datadog_api_key
   value_wo_version = 1
-  description      = "write-only secret"
+  description      = "Datadog API key"
   category         = "ENV"
   sensitive        = true
   hcl              = false
@@ -98,6 +100,6 @@ Import is supported using the following syntax:
 The [`terraform import` command](https://developer.hashicorp.com/terraform/cli/commands/import) can be used, for example:
 
 ```shell
-# Organization Workspace Variable can be import with organization_id,collection_id,id
-terraform import terrakube_workspace_variable.example 00000000-0000-0000-0000-000000000000,00000000-0000-0000-0000-000000000000,00000000-0000-0000-0000-000000000000
+# Collection item can be imported with organization_id,collection_id,id
+terraform import terrakube_collection_item.example 00000000-0000-0000-0000-000000000000,00000000-0000-0000-0000-000000000000,00000000-0000-0000-0000-000000000000
 ```

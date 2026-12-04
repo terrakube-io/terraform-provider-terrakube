@@ -13,9 +13,9 @@ Looks up a workspace by name and reads its settings. Unlike most data sources, i
 ## Example Usage
 
 ```terraform
-data "terrakube_workspace" "ws" {
-  name         = "simple"
-  organization = "orgname"
+data "terrakube_workspace" "network" {
+  name         = "network"
+  organization = "my-organization"
 }
 ```
 

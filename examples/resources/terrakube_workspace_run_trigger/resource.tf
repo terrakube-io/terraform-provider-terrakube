@@ -13,7 +13,7 @@ data "terrakube_workspace" "downstream" {
 }
 
 data "terrakube_organization_template" "plan_apply" {
-  name            = "plan-and-apply"
+  name            = "Plan and apply"
   organization_id = data.terrakube_organization.org.id
 }
 

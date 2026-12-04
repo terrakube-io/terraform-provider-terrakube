@@ -22,22 +22,39 @@ data "terrakube_policy_set" "blast_radius" {
   name         = "blast-radius-guardrails"
 }
 
-# Example 1: Workspace-scoped attachment
-resource "terrakube_policy_attachment" "workspace_attachment" {
-  policy_set_id = data.terrakube_policy_set.blast_radius.id
-  workspace_id  = "22222222-2222-2222-2222-222222222222"
+data "terrakube_workspace" "network" {
+  name         = "network"
+  organization = data.terrakube_organization.org.name
 }
 
-# Example 2: Project-scoped attachment (applies to all workspaces in project)
-resource "terrakube_policy_attachment" "project_attachment" {
-  policy_set_id = data.terrakube_policy_set.blast_radius.id
-  project_id    = "33333333-3333-3333-3333-333333333333"
+data "terrakube_project" "payments" {
+  name         = "payments"
+  organization = data.terrakube_organization.org.name
 }
 
-# Example 3: Tag-scoped attachment (applies to workspaces bearing tag)
-resource "terrakube_policy_attachment" "tag_attachment" {
+data "terrakube_organization_tag" "production" {
+  organization_id = data.terrakube_organization.org.id
+  name            = "production"
+}
+
+# Set exactly one of workspace_id, project_id and tag_id.
+
+# One workspace.
+resource "terrakube_policy_attachment" "network" {
   policy_set_id = data.terrakube_policy_set.blast_radius.id
-  tag_id        = "44444444-4444-4444-4444-444444444444"
+  workspace_id  = data.terrakube_workspace.network.id
+}
+
+# Every workspace in the project.
+resource "terrakube_policy_attachment" "payments" {
+  policy_set_id = data.terrakube_policy_set.blast_radius.id
+  project_id    = data.terrakube_project.payments.id
+}
+
+# Every workspace with the tag.
+resource "terrakube_policy_attachment" "production" {
+  policy_set_id = data.terrakube_policy_set.blast_radius.id
+  tag_id        = data.terrakube_organization_tag.production.id
 }
 ```
 

@@ -13,9 +13,13 @@ Looks up a team by name and reads its permissions in the organization. Unlike mo
 ## Example Usage
 
 ```terraform
-data "terrakube_team" "example" {
-  name         = "simple"
-  organization = "orgname"
+data "terrakube_team" "platform" {
+  name         = "platform-team"
+  organization = "my-organization"
+}
+
+output "platform_team_role" {
+  value = data.terrakube_team.platform.role
 }
 ```
 

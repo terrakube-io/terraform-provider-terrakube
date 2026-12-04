@@ -13,9 +13,9 @@ Looks up a project by name. Unlike most data sources, it takes the organization'
 ## Example Usage
 
 ```terraform
-data "terrakube_project" "example" {
-  name         = "sample-project"
-  organization = "orgname"
+data "terrakube_project" "payments" {
+  name         = "payments"
+  organization = "my-organization"
 }
 ```
 

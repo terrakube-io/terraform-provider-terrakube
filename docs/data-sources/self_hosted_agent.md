@@ -14,12 +14,12 @@ Looks up a self-hosted agent by name within a Terrakube organization.
 
 ```terraform
 data "terrakube_organization" "org" {
-  name = "simple"
+  name = "my-organization"
 }
 
-data "terrakube_self_hosted_agent" "agent" {
+data "terrakube_self_hosted_agent" "private_network" {
   organization_id = data.terrakube_organization.org.id
-  name            = "MY-SUPER-AGENT"
+  name            = "private-network"
 }
 ```
 

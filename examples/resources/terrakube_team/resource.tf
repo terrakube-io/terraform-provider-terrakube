@@ -2,8 +2,8 @@ data "terrakube_organization" "org" {
   name = "my-organization"
 }
 
-resource "terrakube_team" "team" {
-  name              = "TERRAKUBE_SUPER_ADMIN"
+resource "terrakube_team" "platform" {
+  name              = "platform-team"
   organization_id   = data.terrakube_organization.org.id
   manage_state      = false
   manage_workspace  = false
