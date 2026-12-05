@@ -300,6 +300,10 @@ func (r *VcsResource) Read(ctx context.Context, req resource.ReadRequest, resp *
 	state.Endpoint = types.StringValue(vcs.Endpoint)
 	state.ApiUrl = types.StringValue(vcs.APIURL)
 	state.Status = types.StringValue(vcs.Status)
+	// Terrakube doesn't return the connect URL. Work it out as the plan does, so an imported
+	// connection has it too.
+	_, _, connectURL := GetEndpointAndApiUrl(vcs.VcsType, vcs.ClientID, vcs.Endpoint)
+	state.ConnectUrl = types.StringValue(connectURL)
 
 	resp.Diagnostics.Append(resp.State.Set(ctx, &state)...)
 	resp.Diagnostics.Append(vcsResourceIdentity.set(ctx, resp.State, resp.Identity)...)
