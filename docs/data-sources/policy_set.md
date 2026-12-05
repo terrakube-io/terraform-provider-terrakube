@@ -13,13 +13,13 @@ Query a Terrakube OPA Policy Set by organization name and policy set name.
 ## Example Usage
 
 ```terraform
-data "terrakube_policy_set" "cis" {
-  organization = "enterprise"
-  name         = "enterprise-blast-radius-guardrails"
+data "terrakube_policy_set" "blast_radius" {
+  organization = "my-organization"
+  name         = "blast-radius-guardrails"
 }
 
 output "policy_set_enforcement_level" {
-  value = data.terrakube_policy_set.cis.enforcement_level
+  value = data.terrakube_policy_set.blast_radius.enforcement_level
 }
 ```
 

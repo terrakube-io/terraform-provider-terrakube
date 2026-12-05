@@ -14,12 +14,12 @@ Looks up an organization tag by name. Use `id` to attach the tag to a workspace 
 
 ```terraform
 data "terrakube_organization" "org" {
-  name = "simple"
+  name = "my-organization"
 }
 
-data "terrakube_organization_tag" "tag" {
+data "terrakube_organization_tag" "production" {
   organization_id = data.terrakube_organization.org.id
-  name            = "test"
+  name            = "production"
 }
 ```
 

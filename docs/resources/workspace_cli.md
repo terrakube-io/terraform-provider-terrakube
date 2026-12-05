@@ -19,7 +19,7 @@ data "terrakube_organization" "org" {
 
 data "terrakube_project" "project" {
   organization = data.terrakube_organization.org.name
-  name         = "my-project"
+  name         = "payments"
 }
 
 data "terrakube_ssh" "module_key" {
@@ -29,31 +29,31 @@ data "terrakube_ssh" "module_key" {
 
 data "terrakube_self_hosted_agent" "agent" {
   organization_id = data.terrakube_organization.org.id
-  name            = "MY-SUPER-AGENT"
+  name            = "private-network"
 }
 
-resource "terrakube_workspace_cli" "sample1" {
+resource "terrakube_workspace_cli" "network" {
   organization_id = data.terrakube_organization.org.id
-  name            = "work-from-provider1"
-  description     = "sample"
+  name            = "network"
+  description     = "VPC and subnets, run by the CLI with a cloud block"
   execution_mode  = "remote"
   iac_type        = "terraform"
   iac_version     = "1.5.7"
 }
 
-resource "terrakube_workspace_cli" "sample2" {
+resource "terrakube_workspace_cli" "local_dev" {
   organization_id = data.terrakube_organization.org.id
-  name            = "work-from-provider2"
-  description     = "sample"
+  name            = "local-dev"
+  description     = "Runs on the developer's machine; Terrakube only stores the state"
   execution_mode  = "local"
   iac_type        = "tofu"
   iac_version     = "1.7.0"
 }
 
-resource "terrakube_workspace_cli" "sample3" {
+resource "terrakube_workspace_cli" "payments_api" {
   organization_id = data.terrakube_organization.org.id
-  name            = "work-from-provider3"
-  description     = "sample workspace assigned to a project"
+  name            = "payments-api"
+  description     = "Payments API, in the payments project"
   execution_mode  = "remote"
   iac_type        = "terraform"
   iac_version     = "1.5.7"

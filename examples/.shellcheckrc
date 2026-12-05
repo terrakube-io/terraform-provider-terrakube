@@ -1,0 +1,2 @@
+# The import.sh files are rendered into the docs as is, so they have no shebang.
+shell=bash

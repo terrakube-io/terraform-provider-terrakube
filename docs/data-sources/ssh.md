@@ -14,11 +14,11 @@ Looks up an SSH key by name. Use `id` as a workspace's `ssh_id` to clone its rep
 
 ```terraform
 data "terrakube_organization" "org" {
-  name = "simple"
+  name = "my-organization"
 }
 
-data "terrakube_ssh" "ssh" {
-  name            = "sample"
+data "terrakube_ssh" "github_key" {
+  name            = "github-key"
   organization_id = data.terrakube_organization.org.id
 }
 ```

@@ -15,7 +15,7 @@ Create a team and bind it to an organization. Allows for fine-grained access man
 
 ```terraform
 resource "terrakube_team" "admins" {
-  name            = "TERRAKUBE_ADMINS"
+  name            = "terrakube-admins"
   organization_id = data.terrakube_organization.org.id
   role            = "admin" # all permissions granted by role
 }
@@ -28,8 +28,8 @@ data "terrakube_organization" "org" {
   name = "my-organization"
 }
 
-resource "terrakube_team" "team" {
-  name              = "TERRAKUBE_SUPER_ADMIN"
+resource "terrakube_team" "platform" {
+  name              = "platform-team"
   organization_id   = data.terrakube_organization.org.id
   manage_state      = false
   manage_workspace  = false

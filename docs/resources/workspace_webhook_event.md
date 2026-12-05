@@ -23,12 +23,12 @@ data "terrakube_workspace" "ws" {
 }
 
 data "terrakube_organization_template" "plan" {
-  name            = "plan"
+  name            = "Plan"
   organization_id = data.terrakube_organization.org.id
 }
 
 data "terrakube_organization_template" "plan_and_apply" {
-  name            = "plan-and-apply"
+  name            = "Plan and apply"
   organization_id = data.terrakube_organization.org.id
 }
 

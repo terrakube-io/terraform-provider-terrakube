@@ -1,4 +1,4 @@
-data "terrakube_project" "example" {
-  name         = "sample-project"
-  organization = "orgname"
+data "terrakube_project" "payments" {
+  name         = "payments"
+  organization = "my-organization"
 }
