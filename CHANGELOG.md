@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.35.1](https://github.com/terrakube-io/terraform-provider-terrakube/compare/v0.35.0...v0.35.1) (2026-12-05)
+
+
+### Bug Fixes
+
+* **vcs:** set connect_url on read, and add acceptance tests for VCS, SSH and agents ([#319](https://github.com/terrakube-io/terraform-provider-terrakube/issues/319)) ([5769072](https://github.com/terrakube-io/terraform-provider-terrakube/commit/5769072803dcd074212ced5064012b2820a14af8)), closes [#214](https://github.com/terrakube-io/terraform-provider-terrakube/issues/214)
+
 ## [0.35.0](https://github.com/terrakube-io/terraform-provider-terrakube/compare/v0.34.0...v0.35.0) (2026-12-04)
 
 
