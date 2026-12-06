@@ -42,3 +42,10 @@ resource "terrakube_workspace_run_trigger" "test" {
   destination_workspace_id = terrakube_workspace_cli.downstream.id
   enabled                  = var.enabled
 }
+
+# depends_on makes Terraform read the data source after the run trigger changes.
+data "terrakube_workspace_run_trigger" "test" {
+  depends_on               = [terrakube_workspace_run_trigger.test]
+  source_workspace_id      = terrakube_workspace_cli.upstream.id
+  destination_workspace_id = terrakube_workspace_cli.downstream.id
+}
