@@ -42,6 +42,9 @@ services:
       # Tokens are signed with these secrets. scripts/acceptance.sh generates them for each run.
       PatSecret: ${TERRAKUBE_PAT_SECRET:?set by scripts/acceptance.sh}
       InternalSecret: ${TERRAKUBE_INTERNAL_SECRET:?set by scripts/acceptance.sh}
+      # The tests run with a personal access token. Since 2.34.0, it can create team tokens only
+      # with this set (terrakube_team_token).
+      TokenAllowPatIssuance: "true"
       # The tests use Terrakube-issued tokens only, so Dex is configured but never contacted.
       GroupValidationType: DEX
       UserValidationType: DEX
