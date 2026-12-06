@@ -127,14 +127,18 @@ func (r *WorkspaceWebhookV2Resource) Create(ctx context.Context, req resource.Cr
 		return
 	}
 
+	// remote_hook_id is the hook's id on the VCS provider, as Read sets it. It is empty for a
+	// migrated_v2 webhook, whose repository hook Terrakube sets up later and shares.
 	id, _ := result.Results[0].Data["id"].(string)
+	attributes, _ := result.Results[0].Data["attributes"].(map[string]any)
+	remoteHookID, _ := attributes["remoteHookId"].(string)
 	plan.ID = types.StringValue(id)
-	plan.RemoteHookId = types.StringValue(id) // Using ID as RemoteHookId since it's not in the response
+	plan.RemoteHookId = types.StringValue(remoteHookID)
 	plan.MigratedV2 = types.BoolValue(migratedV2)
 
 	tflog.Debug(ctx, "Successfully created webhook", map[string]any{
 		"id":             id,
-		"remote_hook_id": id,
+		"remote_hook_id": remoteHookID,
 	})
 
 	tflog.Info(ctx, "Workspace Webhook Resource Created", map[string]any{"success": true})

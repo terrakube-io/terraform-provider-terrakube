@@ -190,7 +190,7 @@ func TestWorkspaceWebhookV2Resource_Create_SendsAtomicAdd(t *testing.T) {
 		if err := json.NewDecoder(req.Body).Decode(&body); err != nil {
 			t.Errorf("decoding request body: %v", err)
 		}
-		fmt.Fprint(w, `{"atomic:results":[{"data":{"type":"webhook","id":"wh-created-1"}}]}`)
+		fmt.Fprint(w, `{"atomic:results":[{"data":{"type":"webhook","id":"wh-created-1","attributes":{"migratedV2":true,"remoteHookId":"hook-42"}}}]}`)
 	}))
 	defer server.Close()
 
@@ -225,7 +225,8 @@ func TestWorkspaceWebhookV2Resource_Create_SendsAtomicAdd(t *testing.T) {
 
 	var result WorkspaceWebhookV2ResourceModel
 	resp.Diagnostics.Append(resp.State.Get(ctx, &result)...)
-	if result.ID.ValueString() != "wh-created-1" || result.RemoteHookId.ValueString() != "wh-created-1" {
-		t.Errorf("expected id and remote_hook_id from the atomic result, got %q and %q", result.ID.ValueString(), result.RemoteHookId.ValueString())
+	// remote_hook_id is the VCS provider's hook id from the result, not the webhook's own id.
+	if result.ID.ValueString() != "wh-created-1" || result.RemoteHookId.ValueString() != "hook-42" {
+		t.Errorf("expected id wh-created-1 and remote_hook_id hook-42 from the atomic result, got %q and %q", result.ID.ValueString(), result.RemoteHookId.ValueString())
 	}
 }
