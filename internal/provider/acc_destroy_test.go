@@ -1,6 +1,7 @@
 package provider
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -87,28 +88,40 @@ func testAccOrganizationGone(rs *terraform.ResourceState) (bool, error) {
 
 // testAccAPIGet calls the Terrakube API the acceptance tests run against.
 func testAccAPIGet(path string) (int, []byte, error) {
-	return testAccAPIRequest(http.MethodGet, path)
+	return testAccAPIRequest(http.MethodGet, path, nil)
 }
 
 // testAccAPIDelete deletes an object through the Terrakube API, as a change outside Terraform.
 func testAccAPIDelete(path string) (int, []byte, error) {
-	return testAccAPIRequest(http.MethodDelete, path)
+	return testAccAPIRequest(http.MethodDelete, path, nil)
 }
 
-func testAccAPIRequest(method, path string) (int, []byte, error) {
-	request, err := http.NewRequest(method, os.Getenv("TERRAKUBE_ENDPOINT")+path, nil)
+// testAccAPIPost sends a JSON:API document to the Terrakube API, as a change outside Terraform.
+func testAccAPIPost(path string, body []byte) (int, []byte, error) {
+	return testAccAPIRequest(http.MethodPost, path, body)
+}
+
+func testAccAPIRequest(method, path string, body []byte) (int, []byte, error) {
+	var reader io.Reader
+	if body != nil {
+		reader = bytes.NewReader(body)
+	}
+	request, err := http.NewRequest(method, os.Getenv("TERRAKUBE_ENDPOINT")+path, reader)
 	if err != nil {
 		return 0, nil, err
 	}
 	request.Header.Set("Authorization", "Bearer "+os.Getenv("TERRAKUBE_TOKEN"))
 	request.Header.Set("Accept", "application/vnd.api+json")
+	if body != nil {
+		request.Header.Set("Content-Type", "application/vnd.api+json")
+	}
 	response, err := http.DefaultClient.Do(request)
 	if err != nil {
 		return 0, nil, err
 	}
 	defer response.Body.Close()
-	body, err := io.ReadAll(response.Body)
-	return response.StatusCode, body, err
+	responseBody, err := io.ReadAll(response.Body)
+	return response.StatusCode, responseBody, err
 }
 
 // testAccImportID returns an import ID made of the given attributes of the resource and then its
