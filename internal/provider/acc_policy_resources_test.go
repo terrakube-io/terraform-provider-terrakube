@@ -56,6 +56,8 @@ func TestAccPolicySetResource(t *testing.T) {
 				ConfigDirectory: config.TestNameDirectory(),
 				ConfigVariables: variables("first description", "advisory"),
 				Check: resource.ComposeAggregateTestCheckFunc(
+					// The policy set could only be created through the team's manage_policies.
+					resource.TestCheckResourceAttr("terrakube_team.admins", "manage_policies", "true"),
 					resource.TestCheckResourceAttrSet(policySet, "id"),
 					resource.TestCheckResourceAttr(policySet, "name", "guardrails"),
 					resource.TestCheckResourceAttr(policySet, "description", "first description"),

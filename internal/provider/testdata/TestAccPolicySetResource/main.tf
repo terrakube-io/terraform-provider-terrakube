@@ -8,11 +8,12 @@ resource "terrakube_organization" "test" {
 }
 
 # The admin group can create organizations, but managing objects in one needs a team with the
-# admin group's name. Policies need the admin role: terrakube_team has no manage_policies.
+# admin group's name and the matching manage_* permissions.
 resource "terrakube_team" "admins" {
-  organization_id = terrakube_organization.test.id
-  name            = "TERRAKUBE_ADMIN"
-  role            = "admin"
+  organization_id  = terrakube_organization.test.id
+  name             = "TERRAKUBE_ADMIN"
+  manage_workspace = true
+  manage_policies  = true
 }
 
 variable "description" {
