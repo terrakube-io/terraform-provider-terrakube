@@ -6,6 +6,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-testing/config"
 	"github.com/hashicorp/terraform-plugin-testing/helper/acctest"
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
+	"github.com/hashicorp/terraform-plugin-testing/plancheck"
 	"github.com/hashicorp/terraform-plugin-testing/terraform"
 )
 
@@ -23,6 +24,12 @@ var (
 // Configuration: testdata/TestAccWorkspaceWebhookResource/main.tf. The webhook uses the shared v2
 // path, so Terrakube doesn't call GitHub while the test runs. terrakube_workspace_webhook, the v1
 // resource, always calls the VCS API when it is created, so it isn't covered here.
+//
+// For a v2 webhook, a Terrakube background job keeps a repository webhook row that refers to the
+// VCS connection, and removes it once no workspace has a v2 webhook for the repository. Until it
+// does, deleting the connection fails with 409 Conflict. Terrakube drops a sync while another for
+// the same repository is pending, so the steps leave time between changes: the second-to-last
+// step removes the event, the last removes the webhook, and the destroy removes the connection.
 func TestAccWorkspaceWebhookResource(t *testing.T) {
 	name := "acc-" + acctest.RandString(8)
 	variables := func(branch string, priority int) config.Variables {
@@ -32,9 +39,16 @@ func TestAccWorkspaceWebhookResource(t *testing.T) {
 			"priority": config.IntegerVariable(priority),
 		}
 	}
+	withoutEvent := variables("release", 50)
+	withoutEvent["event"] = config.BoolVariable(false)
+	withoutWebhook := variables("release", 50)
+	withoutWebhook["webhook"] = config.BoolVariable(false)
+	// The webhook and event have count, so the state knows them as .0 and import as [0].
 	const (
-		webhook = "terrakube_workspace_webhook_v2.test"
-		event   = "terrakube_workspace_webhook_event.test"
+		webhook       = "terrakube_workspace_webhook_v2.test.0"
+		event         = "terrakube_workspace_webhook_event.test.0"
+		webhookImport = "terrakube_workspace_webhook_v2.test[0]"
+		eventImport   = "terrakube_workspace_webhook_event.test[0]"
 	)
 	resource.Test(t, resource.TestCase{
 		PreCheck:                 func() { testAccPreCheck(t) },
@@ -68,7 +82,7 @@ func TestAccWorkspaceWebhookResource(t *testing.T) {
 			{
 				ConfigDirectory:   config.TestNameDirectory(),
 				ConfigVariables:   variables("main", 100),
-				ResourceName:      webhook,
+				ResourceName:      webhookImport,
 				ImportState:       true,
 				ImportStateIdFunc: testAccImportID(webhook, "organization_id", "workspace_id"),
 				ImportStateVerify: true,
@@ -76,7 +90,7 @@ func TestAccWorkspaceWebhookResource(t *testing.T) {
 			{
 				ConfigDirectory:   config.TestNameDirectory(),
 				ConfigVariables:   variables("main", 100),
-				ResourceName:      event,
+				ResourceName:      eventImport,
 				ImportState:       true,
 				ImportStateIdFunc: testAccImportID(event, "webhook_id"),
 				ImportStateVerify: true,
@@ -88,6 +102,20 @@ func TestAccWorkspaceWebhookResource(t *testing.T) {
 					resource.TestCheckResourceAttr(event, "branch.0", "release"),
 					resource.TestCheckResourceAttr(event, "priority", "50"),
 				),
+			},
+			{
+				ConfigDirectory: config.TestNameDirectory(),
+				ConfigVariables: withoutEvent,
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{plancheck.ExpectResourceAction(eventImport, plancheck.ResourceActionDestroy)},
+				},
+			},
+			{
+				ConfigDirectory: config.TestNameDirectory(),
+				ConfigVariables: withoutWebhook,
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{plancheck.ExpectResourceAction(webhookImport, plancheck.ResourceActionDestroy)},
+				},
 			},
 		},
 	})
