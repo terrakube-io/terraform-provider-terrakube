@@ -22,6 +22,9 @@ func TestAccModuleResource(t *testing.T) {
 	}
 	const module = "terrakube_module.test"
 
+	// The data source reads the module back by organization, name and provider.
+	sameAsDataSource := testAccCheckSameAttrs("data.terrakube_module.test", module,
+		"id", "organization_id", "name", "provider_name", "description", "source", "registry_path")
 	resource.Test(t, resource.TestCase{
 		PreCheck:                 func() { testAccPreCheck(t) },
 		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
@@ -39,6 +42,7 @@ func TestAccModuleResource(t *testing.T) {
 					resource.TestCheckResourceAttr(module, "registry_path", name+"/vpc/aws"),
 					// The repository does not resolve, so Terrakube never lists its tags.
 					resource.TestCheckNoResourceAttr(module, "latest_version"),
+					sameAsDataSource,
 				),
 			},
 			{
@@ -47,12 +51,16 @@ func TestAccModuleResource(t *testing.T) {
 				Check: resource.ComposeAggregateTestCheckFunc(
 					resource.TestCheckResourceAttr(module, "description", "second"),
 					resource.TestCheckResourceAttr(module, "registry_path", name+"/vpc/aws"),
+					sameAsDataSource,
 				),
 			},
 			{
 				ConfigDirectory: config.TestNameDirectory(),
 				ConfigVariables: variables("network", "second"),
-				Check:           resource.TestCheckResourceAttr(module, "registry_path", name+"/network/aws"),
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttr(module, "registry_path", name+"/network/aws"),
+					sameAsDataSource,
+				),
 			},
 			{
 				ConfigDirectory: config.TestNameDirectory(),

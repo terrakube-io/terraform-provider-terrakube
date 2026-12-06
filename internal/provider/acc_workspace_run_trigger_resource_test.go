@@ -21,6 +21,9 @@ func TestAccWorkspaceRunTriggerResource(t *testing.T) {
 		}
 	}
 
+	// The data source reads the run trigger back by its source and destination workspaces.
+	sameAsDataSource := testAccCheckSameAttrs("data.terrakube_workspace_run_trigger.test", "terrakube_workspace_run_trigger.test",
+		"id", "source_workspace_id", "destination_workspace_id", "template_id", "enabled")
 	resource.Test(t, resource.TestCase{
 		PreCheck:                 func() { testAccPreCheck(t) },
 		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
@@ -40,6 +43,7 @@ func TestAccWorkspaceRunTriggerResource(t *testing.T) {
 					resource.TestCheckResourceAttrPair("terrakube_workspace_run_trigger.test", "source_workspace_id", "terrakube_workspace_cli.upstream", "id"),
 					resource.TestCheckResourceAttrPair("terrakube_workspace_run_trigger.test", "destination_workspace_id", "terrakube_workspace_cli.downstream", "id"),
 					resource.TestCheckResourceAttr("terrakube_workspace_run_trigger.test", "enabled", "true"),
+					sameAsDataSource,
 				),
 			},
 			{
@@ -52,7 +56,10 @@ func TestAccWorkspaceRunTriggerResource(t *testing.T) {
 			{
 				ConfigDirectory: config.TestNameDirectory(),
 				ConfigVariables: variables(false),
-				Check:           resource.TestCheckResourceAttr("terrakube_workspace_run_trigger.test", "enabled", "false"),
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttr("terrakube_workspace_run_trigger.test", "enabled", "false"),
+					sameAsDataSource,
+				),
 			},
 		},
 	})

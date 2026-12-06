@@ -35,3 +35,12 @@ resource "terrakube_module" "test" {
   # module are not raced.
   source = "https://example.invalid/terrakube/module.git"
 }
+
+# depends_on makes Terraform read the data source after the module changes, so it never shows
+# the module as it was before the step.
+data "terrakube_module" "test" {
+  depends_on      = [terrakube_module.test]
+  organization_id = terrakube_organization.test.id
+  name            = terrakube_module.test.name
+  provider_name   = terrakube_module.test.provider_name
+}
