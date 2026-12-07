@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.35.2](https://github.com/terrakube-io/terraform-provider-terrakube/compare/v0.35.1...v0.35.2) (2026-12-07)
+
+
+### Bug Fixes
+
+* **webhook_v2:** set remote_hook_id on create, and add acceptance tests for webhooks ([#326](https://github.com/terrakube-io/terraform-provider-terrakube/issues/326)) ([3a2787d](https://github.com/terrakube-io/terraform-provider-terrakube/commit/3a2787d031f501f4522e1909a589e6b04e2033c5))
+
 ## [0.35.1](https://github.com/terrakube-io/terraform-provider-terrakube/compare/v0.35.0...v0.35.1) (2026-12-05)
 
 
