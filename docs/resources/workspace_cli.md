@@ -59,6 +59,9 @@ resource "terrakube_workspace_cli" "payments_api" {
   iac_version     = "1.5.7"
   project_id      = data.terrakube_project.project.id
 
+  # Optional: folder (working directory) in which the workspace runs.
+  folder = "/services/payments-api"
+
   # Terrakube 2.34.0+: require approval permission for applies without an approval step.
   require_approve_to_apply = true
 
@@ -87,6 +90,7 @@ resource "terrakube_workspace_cli" "payments_api" {
 
 - `agent_id` (String) Workspace executor agent ID. If you leave it empty, it defaults to the organization's default executor.
 - `description` (String) Workspace CLI description
+- `folder` (String) Workspace CLI folder
 - `global_remote_state` (Boolean) Whether every workspace in the organization may read this workspace's state through the `terraform_remote_state` data source. Leave unset to preserve the server value (true on creation). Set to false and list the readers in `shared_ids` to share the state with chosen workspaces only.
 - `module_ssh_key` (String) SSH key ID (see terrakube_ssh) used to download private Terraform/OpenTofu modules referenced via git-based module sources within this workspace. Leave unset to leave any existing value untouched; set to an empty string to clear it.
 - `project_id` (String) Id of the project this workspace belongs to. Leave unset to leave any existing project assignment (e.g. made outside Terraform) untouched.

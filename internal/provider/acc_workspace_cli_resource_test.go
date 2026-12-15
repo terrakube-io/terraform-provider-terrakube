@@ -64,13 +64,18 @@ func TestAccWorkspaceCliResource_remoteState(t *testing.T) {
 // Configuration: testdata/TestAccWorkspaceCliResource/main.tf.
 func TestAccWorkspaceCliResource(t *testing.T) {
 	name := "acc-" + acctest.RandString(8)
-	variables := func(description, iacVersion, executionMode string) config.Variables {
-		return config.Variables{
+	variables := func(description, iacVersion, executionMode, folder string) config.Variables {
+		vars := config.Variables{
 			"name":           config.StringVariable(name),
 			"description":    config.StringVariable(description),
 			"iac_version":    config.StringVariable(iacVersion),
 			"execution_mode": config.StringVariable(executionMode),
 		}
+		// An empty folder leaves the attribute unset, so the default applies.
+		if folder != "" {
+			vars["folder"] = config.StringVariable(folder)
+		}
+		return vars
 	}
 
 	resource.Test(t, resource.TestCase{
@@ -83,7 +88,7 @@ func TestAccWorkspaceCliResource(t *testing.T) {
 		Steps: []resource.TestStep{
 			{
 				ConfigDirectory: config.TestNameDirectory(),
-				ConfigVariables: variables("first description", "1.12.5", "local"),
+				ConfigVariables: variables("first description", "1.12.5", "local", ""),
 				Check: resource.ComposeAggregateTestCheckFunc(
 					resource.TestCheckResourceAttrSet("terrakube_workspace_cli.test", "id"),
 					resource.TestCheckResourceAttrPair("terrakube_workspace_cli.test", "organization_id", "terrakube_organization.test", "id"),
@@ -92,11 +97,12 @@ func TestAccWorkspaceCliResource(t *testing.T) {
 					resource.TestCheckResourceAttr("terrakube_workspace_cli.test", "execution_mode", "local"),
 					resource.TestCheckResourceAttr("terrakube_workspace_cli.test", "iac_type", "tofu"),
 					resource.TestCheckResourceAttr("terrakube_workspace_cli.test", "iac_version", "1.12.5"),
+					resource.TestCheckResourceAttr("terrakube_workspace_cli.test", "folder", "/"),
 				),
 			},
 			{
 				ConfigDirectory:   config.TestNameDirectory(),
-				ConfigVariables:   variables("first description", "1.12.5", "local"),
+				ConfigVariables:   variables("first description", "1.12.5", "local", ""),
 				ResourceName:      "terrakube_workspace_cli.test",
 				ImportState:       true,
 				ImportStateIdFunc: testAccImportID("terrakube_workspace_cli.test", "organization_id"),
@@ -104,12 +110,21 @@ func TestAccWorkspaceCliResource(t *testing.T) {
 			},
 			{
 				ConfigDirectory: config.TestNameDirectory(),
-				ConfigVariables: variables("second description", "1.11.6", "remote"),
+				ConfigVariables: variables("second description", "1.11.6", "remote", "/services/payments-api"),
 				Check: resource.ComposeAggregateTestCheckFunc(
 					resource.TestCheckResourceAttr("terrakube_workspace_cli.test", "description", "second description"),
 					resource.TestCheckResourceAttr("terrakube_workspace_cli.test", "iac_version", "1.11.6"),
 					resource.TestCheckResourceAttr("terrakube_workspace_cli.test", "execution_mode", "remote"),
+					resource.TestCheckResourceAttr("terrakube_workspace_cli.test", "folder", "/services/payments-api"),
 				),
+			},
+			{
+				ConfigDirectory:   config.TestNameDirectory(),
+				ConfigVariables:   variables("second description", "1.11.6", "remote", "/services/payments-api"),
+				ResourceName:      "terrakube_workspace_cli.test",
+				ImportState:       true,
+				ImportStateIdFunc: testAccImportID("terrakube_workspace_cli.test", "organization_id"),
+				ImportStateVerify: true,
 			},
 		},
 	})
