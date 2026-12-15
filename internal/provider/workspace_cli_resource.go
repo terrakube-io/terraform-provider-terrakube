@@ -10,6 +10,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/boolplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringdefault"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/hashicorp/terraform-plugin-log/tflog"
@@ -40,6 +41,7 @@ type WorkspaceCliResourceModel struct {
 	AgentId                         types.String `tfsdk:"agent_id"`
 	ProjectId                       types.String `tfsdk:"project_id"`
 	ModuleSshKey                    types.String `tfsdk:"module_ssh_key"`
+	Folder                          types.String `tfsdk:"folder"`
 	PolicyComplianceStatus          types.String `tfsdk:"policy_compliance_status"`
 	GlobalRemoteState               types.Bool   `tfsdk:"global_remote_state"`
 	SharedIDs                       types.Set    `tfsdk:"shared_ids"`
@@ -108,6 +110,12 @@ func (r *WorkspaceCliResource) Schema(ctx context.Context, req resource.SchemaRe
 					stringplanmodifier.UseStateForUnknown(),
 				},
 			},
+			"folder": schema.StringAttribute{
+				Optional:    true,
+				Computed:    true,
+				Default:     stringdefault.StaticString("/"),
+				Description: "Workspace CLI folder",
+			},
 			"module_ssh_key": schema.StringAttribute{
 				Optional: true,
 				Computed: true,
@@ -157,6 +165,7 @@ func (r *WorkspaceCliResource) Create(ctx context.Context, req resource.CreateRe
 	attributes.createString("iacType", plan.IaCType)
 	attributes.createString("terraformVersion", plan.IaCVersion)
 	attributes.createString("executionMode", plan.ExecutionMode)
+	attributes.createString("folder", plan.Folder)
 	attributes.createString("moduleSshKey", plan.ModuleSshKey)
 	attributes.createBool("restrictApplyToConfiguredBranch", plan.RestrictApplyToConfiguredBranch)
 	attributes.createBool("requireApproveToApply", plan.RequireApproveToApply)
@@ -177,6 +186,9 @@ func (r *WorkspaceCliResource) Create(ctx context.Context, req resource.CreateRe
 
 	plan.ID = types.StringValue(workspace.ID)
 	setWorkspaceCliState(&plan, workspace)
+	if !plan.Folder.IsNull() {
+		plan.Folder = types.StringValue(workspace.Folder)
+	}
 
 	tflog.Info(ctx, "Workspace Cli Resource Created", map[string]any{"success": true})
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
@@ -206,6 +218,7 @@ func (r *WorkspaceCliResource) Read(ctx context.Context, req resource.ReadReques
 
 	state.ID = types.StringValue(workspace.ID)
 	setWorkspaceCliState(&state, workspace)
+	setWorkspaceCliRefreshedState(&state, workspace)
 
 	resp.Diagnostics.Append(resp.State.Set(ctx, &state)...)
 	resp.Diagnostics.Append(workspaceCliResourceIdentity.set(ctx, resp.State, resp.Identity)...)
@@ -237,6 +250,7 @@ func (r *WorkspaceCliResource) Update(ctx context.Context, req resource.UpdateRe
 	attributes.updateString("iacType", plan.IaCType, state.IaCType)
 	attributes.updateString("terraformVersion", plan.IaCVersion, state.IaCVersion)
 	attributes.updateString("executionMode", plan.ExecutionMode, state.ExecutionMode)
+	attributes.updateString("folder", plan.Folder, state.Folder)
 	// module_ssh_key is sent only when set: null leaves it unchanged, an empty string clears it.
 	attributes.createString("moduleSshKey", plan.ModuleSshKey)
 	attributes.createBool("restrictApplyToConfiguredBranch", config.RestrictApplyToConfiguredBranch)
@@ -270,6 +284,7 @@ func (r *WorkspaceCliResource) Update(ctx context.Context, req resource.UpdateRe
 
 	plan.ID = types.StringValue(id)
 	setWorkspaceCliState(&plan, workspace)
+	setWorkspaceCliRefreshedState(&plan, workspace)
 
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
 	resp.Diagnostics.Append(workspaceCliResourceIdentity.set(ctx, resp.State, resp.Identity)...)
@@ -341,7 +356,8 @@ const (
 	workspaceCliBranch = "remote-content"
 )
 
-// setWorkspaceCliState copies the attributes Terrakube returned into the model.
+// setWorkspaceCliState copies the attributes Terrakube returned into the model, except folder:
+// Create, Read and Update each set it their own way.
 func setWorkspaceCliState(model *WorkspaceCliResourceModel, workspace *terrakube.Workspace) {
 	model.Name = types.StringValue(workspace.Name)
 	model.Description = types.StringPointerValue(workspace.Description)
@@ -370,4 +386,9 @@ func workspacePolicyComplianceStatus(workspace *terrakube.Workspace) string {
 		return ""
 	}
 	return *workspace.PolicyComplianceStatus
+}
+
+// setWorkspaceCliRefreshedState sets folder after a read.
+func setWorkspaceCliRefreshedState(model *WorkspaceCliResourceModel, workspace *terrakube.Workspace) {
+	model.Folder = types.StringValue(workspace.Folder)
 }
