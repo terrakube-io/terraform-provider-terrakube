@@ -75,12 +75,11 @@ workspace, and Terrakube puts a fresh token for each step in `TERRAKUBE_WORKLOAD
 Create a federated credential with Terrakube's workload identity issuer and that audience, with claim
 conditions that name the workspace, and a team of the same name:
 
-```terraform
-provider "terrakube" {
-  endpoint                            = "https://terrakube-api.example.com"
-  identity_token_environment_variable_name = "TERRAKUBE_WORKLOAD_IDENTITY_TOKEN_TERRAKUBE"
-}
-```
+{{ tffile "examples/guides/workload-identity/trust.tf" }}
+
+Then point the workspace's provider at the token:
+
+{{ tffile "examples/provider/workload_identity.tf" }}
 
 To run the same configuration outside Terrakube, export that variable with a token yourself.
 
