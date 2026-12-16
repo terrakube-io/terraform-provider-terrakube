@@ -35,9 +35,10 @@ type TerrakubeProvider struct {
 
 // TerrakubeProviderModel maps provider schema data to a Go type.
 type TerrakubeProviderModel struct {
-	Endpoint           types.String `tfsdk:"endpoint"`
-	Token              types.String `tfsdk:"token"`
-	InsecureHttpClient types.Bool   `tfsdk:"insecure_http_client"`
+	Endpoint                             types.String `tfsdk:"endpoint"`
+	Token                                types.String `tfsdk:"token"`
+	IdentityTokenEnvironmentVariableName types.String `tfsdk:"identity_token_environment_variable_name"`
+	InsecureHttpClient                   types.Bool   `tfsdk:"insecure_http_client"`
 }
 
 // TerrakubeConnectionData is the provider data handed to every resource and data source.
@@ -84,6 +85,13 @@ func (p *TerrakubeProvider) Schema(ctx context.Context, req provider.SchemaReque
 				Sensitive:   true,
 				Description: "Access Token generated in Terrakube UI (https://docs.terrakube.io/user-guide/organizations/api-tokens), can also be specificed with environment variable `TERRAKUBE_TOKEN`.",
 			},
+			"identity_token_environment_variable_name": schema.StringAttribute{
+				Optional: true,
+				Description: "Name of an environment variable holding an OIDC token from an identity provider that a Terrakube " +
+					"federated credential trusts, for example `TERRAKUBE_WORKLOAD_IDENTITY_TOKEN_TERRAKUBE` in a Terrakube run. " +
+					"The provider sends that token instead of an API token, so a run needs no long-lived secret. When set, the token " +
+					"is read only from this variable: `token` and `TERRAKUBE_TOKEN` are not used, and setting `token` as well is an error.",
+			},
 			"insecure_http_client": schema.BoolAttribute{
 				Optional:    true,
 				Description: "Disable https certificate validation, default is `false`.",
@@ -120,6 +128,23 @@ func (p *TerrakubeProvider) Configure(ctx context.Context, req provider.Configur
 		)
 	}
 
+	if config.IdentityTokenEnvironmentVariableName.IsUnknown() {
+		resp.Diagnostics.AddAttributeError(
+			path.Root("identity_token_environment_variable_name"),
+			"Unknown Terrakube identity token environment variable",
+			"The provider cannot create the Terrakube API client as there is an unknown configuration value for the name of "+
+				"the identity token environment variable. Set the name statically in the configuration.",
+		)
+	}
+
+	if !config.Token.IsNull() && !config.IdentityTokenEnvironmentVariableName.IsNull() {
+		resp.Diagnostics.AddAttributeError(
+			path.Root("identity_token_environment_variable_name"),
+			"Conflicting Terrakube API token settings",
+			"Set either token or identity_token_environment_variable_name, not both.",
+		)
+	}
+
 	if resp.Diagnostics.HasError() {
 		return
 	}
@@ -139,6 +164,12 @@ func (p *TerrakubeProvider) Configure(ctx context.Context, req provider.Configur
 		token = config.Token.ValueString()
 	}
 
+	identityTokenVariable := ""
+	if !config.IdentityTokenEnvironmentVariableName.IsNull() {
+		identityTokenVariable = config.IdentityTokenEnvironmentVariableName.ValueString()
+		token = os.Getenv(identityTokenVariable)
+	}
+
 	if !config.InsecureHttpClient.IsNull() {
 		insecureHttpClient = config.InsecureHttpClient.ValueBool()
 	}
@@ -156,7 +187,16 @@ func (p *TerrakubeProvider) Configure(ctx context.Context, req provider.Configur
 		)
 	}
 
-	if token == "" {
+	if token == "" && identityTokenVariable != "" {
+		resp.Diagnostics.AddAttributeError(
+			path.Root("identity_token_environment_variable_name"),
+			"Missing Terrakube API Token",
+			"The provider cannot create the Terrakube API client as the environment variable "+identityTokenVariable+
+				", named by identity_token_environment_variable_name, is unset or empty. In a Terrakube run, set "+
+				"TERRAKUBE_WORKLOAD_IDENTITY_AUDIENCE_<NAME> on the workspace to get a token in "+
+				"TERRAKUBE_WORKLOAD_IDENTITY_TOKEN_<NAME>. Elsewhere, export the variable with a token yourself.",
+		)
+	} else if token == "" {
 		resp.Diagnostics.AddAttributeError(
 			path.Root("token"),
 			"Missing Terrakube API Token",

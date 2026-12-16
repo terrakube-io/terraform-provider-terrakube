@@ -73,6 +73,29 @@ provider "terrakube" {
 }
 ```
 
+### Workload identity
+
+Instead of an API token, the provider can send an OIDC token from an identity provider that Terrakube
+trusts through a federated credential (see `terrakube_federated_credential`). The token acts as the team
+whose name matches the federated credential's name. Set `identity_token_environment_variable_name` to the name
+of the environment variable that holds the token. The token is read only from that variable: `token`
+and `TERRAKUBE_TOKEN` are not used.
+
+A Terrakube run can authenticate with its own workload identity token, so a workspace that manages
+Terrakube needs no long-lived secret. Set `TERRAKUBE_WORKLOAD_IDENTITY_AUDIENCE_TERRAKUBE` on the
+workspace, and Terrakube puts a fresh token for each step in `TERRAKUBE_WORKLOAD_IDENTITY_TOKEN_TERRAKUBE`.
+Create a federated credential with Terrakube's workload identity issuer and that audience, with claim
+conditions that name the workspace, and a team of the same name:
+
+```terraform
+provider "terrakube" {
+  endpoint                            = "https://terrakube-api.example.com"
+  identity_token_environment_variable_name = "TERRAKUBE_WORKLOAD_IDENTITY_TOKEN_TERRAKUBE"
+}
+```
+
+To run the same configuration outside Terrakube, export that variable with a token yourself.
+
 `insecure_http_client` turns off TLS certificate checks. Use it only to test against a server with a
 self-signed certificate.
 
@@ -91,5 +114,6 @@ To bring existing Terrakube objects under management, see
 ### Optional
 
 - `endpoint` (String) Terrakube API Endpoint. Example: https://terrakube-api.minikube.net, can also be specified with environment variable `TERRAKUBE_ENDPOINT`.
+- `identity_token_environment_variable_name` (String) Name of an environment variable holding an OIDC token from an identity provider that a Terrakube federated credential trusts, for example `TERRAKUBE_WORKLOAD_IDENTITY_TOKEN_TERRAKUBE` in a Terrakube run. The provider sends that token instead of an API token, so a run needs no long-lived secret. When set, the token is read only from this variable: `token` and `TERRAKUBE_TOKEN` are not used, and setting `token` as well is an error.
 - `insecure_http_client` (Boolean) Disable https certificate validation, default is `false`.
 - `token` (String, Sensitive) Access Token generated in Terrakube UI (https://docs.terrakube.io/user-guide/organizations/api-tokens), can also be specificed with environment variable `TERRAKUBE_TOKEN`.
