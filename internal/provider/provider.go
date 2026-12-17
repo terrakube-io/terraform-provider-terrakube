@@ -43,7 +43,8 @@ type TerrakubeProviderModel struct {
 // TerrakubeConnectionData is the provider data handed to every resource and data source.
 // Client is the shared terrakube-go client.
 type TerrakubeConnectionData struct {
-	Client *terrakube.Client
+	Client               *terrakube.Client
+	OrganizationSettings *organizationSettingsAPI
 }
 
 // newTerrakubeClient builds the API client shared by all resources and data sources.
@@ -179,7 +180,16 @@ func (p *TerrakubeProvider) Configure(ctx context.Context, req provider.Configur
 		return
 	}
 
-	connection := &TerrakubeConnectionData{Client: client}
+	organizationSettingsAPI, err := newOrganizationSettingsAPI(endpoint, token, "terraform-provider-terrakube/"+p.version, insecureHttpClient)
+	if err != nil {
+		resp.Diagnostics.AddError(
+			"Unable to create organization settings API client",
+			"The provider cannot create the organization settings API client: "+err.Error(),
+		)
+		return
+	}
+
+	connection := &TerrakubeConnectionData{Client: client, OrganizationSettings: organizationSettingsAPI}
 
 	resp.DataSourceData = connection
 	resp.ResourceData = connection
@@ -205,6 +215,7 @@ func (p *TerrakubeProvider) Resources(ctx context.Context) []func() resource.Res
 		NewRegistryProviderVersionResource,
 		NewRegistryProviderImplementationResource,
 		NewOrganizationResource,
+		NewOrganizationSettingsResource,
 		NewOrganizationTemplateResource,
 		NewOrganizationTagResource,
 		NewOrganizationVariableResource,

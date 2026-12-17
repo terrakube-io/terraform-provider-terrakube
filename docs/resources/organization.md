@@ -26,12 +26,12 @@ resource "terrakube_organization" "platform" {
 
 ### Required
 
-- `execution_mode` (String) Select default execution mode for the organization (remote or local)
 - `name` (String) Organization name
 
 ### Optional
 
 - `description` (String) Organization description
+- `execution_mode` (String, Deprecated) Select default execution mode for the organization (`remote` or `local`). Deprecated in favor of `terrakube_organization_settings.default_execution_mode`.
 - `icon` (String) Organization icon in format name:color
 
 ### Read-Only
