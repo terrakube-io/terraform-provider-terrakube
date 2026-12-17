@@ -124,12 +124,12 @@ func TestProviderConfigureSharesOneClient(t *testing.T) {
 		t.Fatalf("unexpected diagnostics: %v", resp.Diagnostics)
 	}
 	resourceData, ok := resp.ResourceData.(*TerrakubeConnectionData)
-	if !ok || resourceData.Client == nil {
+	if !ok || resourceData.Client == nil || resourceData.OrganizationSettings == nil {
 		t.Fatalf("ResourceData = %#v, want *TerrakubeConnectionData with a client", resp.ResourceData)
 	}
 	dataSourceData, ok := resp.DataSourceData.(*TerrakubeConnectionData)
-	if !ok || dataSourceData.Client != resourceData.Client {
-		t.Fatalf("DataSourceData does not share the resource client")
+	if !ok || dataSourceData.Client != resourceData.Client || dataSourceData.OrganizationSettings != resourceData.OrganizationSettings {
+		t.Fatalf("DataSourceData does not share the resource clients")
 	}
 }
 

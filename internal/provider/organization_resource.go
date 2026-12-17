@@ -4,11 +4,13 @@ import (
 	"context"
 	"fmt"
 
+	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
+	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/hashicorp/terraform-plugin-log/tflog"
 	terrakube "github.com/terrakube-io/terrakube-go"
@@ -60,8 +62,16 @@ func (r *OrganizationResource) Schema(ctx context.Context, req resource.SchemaRe
 				Description: "Organization description",
 			},
 			"execution_mode": schema.StringAttribute{
-				Required:    true,
-				Description: "Select default execution mode for the organization (remote or local)",
+				Optional:           true,
+				Computed:           true,
+				DeprecationMessage: "Use `terrakube_organization_settings.default_execution_mode` to manage the organization default. This argument remains supported for existing configurations.",
+				Description:        "Select default execution mode for the organization (`remote` or `local`). Deprecated in favor of `terrakube_organization_settings.default_execution_mode`.",
+				Validators: []validator.String{
+					stringvalidator.OneOf("remote", "local"),
+				},
+				PlanModifiers: []planmodifier.String{
+					stringplanmodifier.UseStateForUnknown(),
+				},
 			},
 			"icon": schema.StringAttribute{
 				Optional:    true,
@@ -142,7 +152,9 @@ func (r *OrganizationResource) Update(ctx context.Context, req resource.UpdateRe
 	attributes := patchAttributes{}
 	attributes.updateString("name", plan.Name, state.Name)
 	attributes.updateString("description", plan.Description, state.Description)
-	attributes.updateString("executionMode", plan.ExecutionMode, state.ExecutionMode)
+	if !plan.ExecutionMode.Equal(state.ExecutionMode) {
+		attributes.updateString("executionMode", plan.ExecutionMode, state.ExecutionMode)
+	}
 	attributes.updateString("icon", plan.Icon, state.Icon)
 
 	id := state.ID.ValueString()
