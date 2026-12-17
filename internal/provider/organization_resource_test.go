@@ -56,12 +56,18 @@ func TestOrganizationResourceExecutionModeOptionalPreservesServerValue(t *testin
 		t.Fatalf("unexpected schema diagnostics: %v", schemaResp.Diagnostics)
 	}
 
-	executionModeAttr := schemaResp.Schema.Attributes["execution_mode"].(schema.StringAttribute)
+	executionModeAttr, ok := schemaResp.Schema.Attributes["execution_mode"].(schema.StringAttribute)
+	if !ok {
+		t.Fatal("execution_mode must be a string attribute")
+	}
 	if !executionModeAttr.Optional || !executionModeAttr.Computed {
 		t.Fatal("execution_mode must be optional and computed")
 	}
 
-	objType := schemaResp.Schema.Type().TerraformType(ctx).(tftypes.Object)
+	objType, ok := schemaResp.Schema.Type().TerraformType(ctx).(tftypes.Object)
+	if !ok {
+		t.Fatal("organization schema must be an object")
+	}
 	var gotCreateAttributes, gotUpdateAttributes map[string]any
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
 		var body map[string]any

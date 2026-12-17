@@ -61,10 +61,10 @@ func newOrganizationSettingsAPI(endpoint, token, userAgent string, insecureTLS b
 		return nil, fmt.Errorf("parsing Terrakube endpoint: %w", err)
 	}
 	if baseURL.Scheme == "" || baseURL.Host == "" {
-		return nil, fmt.Errorf("Terrakube endpoint must include a scheme and host")
+		return nil, fmt.Errorf("terrakube endpoint must include a scheme and host")
 	}
 	if baseURL.Scheme != "http" && baseURL.Scheme != "https" {
-		return nil, fmt.Errorf("Terrakube endpoint scheme must be http or https")
+		return nil, fmt.Errorf("terrakube endpoint scheme must be http or https")
 	}
 
 	client := &http.Client{

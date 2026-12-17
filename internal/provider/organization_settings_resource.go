@@ -186,7 +186,7 @@ func (r *OrganizationSettingsResource) Create(ctx context.Context, req resource.
 	}
 
 	plan.ID = types.StringValue(plan.OrganizationID.ValueString())
-	setOrganizationSettingsState(ctx, &plan, settings, &resp.Diagnostics)
+	setOrganizationSettingsState(&plan, settings, &resp.Diagnostics)
 	if resp.Diagnostics.HasError() {
 		return
 	}
@@ -222,7 +222,7 @@ func (r *OrganizationSettingsResource) Read(ctx context.Context, req resource.Re
 	}
 
 	state.ID = types.StringValue(state.OrganizationID.ValueString())
-	setOrganizationSettingsState(ctx, &state, settings, &resp.Diagnostics)
+	setOrganizationSettingsState(&state, settings, &resp.Diagnostics)
 	if resp.Diagnostics.HasError() {
 		return
 	}
@@ -260,7 +260,7 @@ func (r *OrganizationSettingsResource) Update(ctx context.Context, req resource.
 
 	plan.ID = state.ID
 	plan.OrganizationID = state.OrganizationID
-	setOrganizationSettingsState(ctx, &plan, settings, &resp.Diagnostics)
+	setOrganizationSettingsState(&plan, settings, &resp.Diagnostics)
 	if resp.Diagnostics.HasError() {
 		return
 	}
@@ -442,7 +442,7 @@ func managedInCodeValues(value types.Object) (organizationSettingsManagedInCodeM
 	}, true, nil
 }
 
-func setOrganizationSettingsState(ctx context.Context, model *OrganizationSettingsResourceModel, settings *organizationSettings, diags *diag.Diagnostics) {
+func setOrganizationSettingsState(model *OrganizationSettingsResourceModel, settings *organizationSettings, diags *diag.Diagnostics) {
 	landingTab := settings.ProjectLandingTab
 	if landingTab == "" {
 		landingTab = "overview"

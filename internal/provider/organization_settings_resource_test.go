@@ -274,7 +274,10 @@ func TestOrganizationSettingsResourceCreateReadImportAndNoOpDelete(t *testing.T)
 	}
 	r := &OrganizationSettingsResource{api: api}
 
-	managedType := objType.AttributeTypes["managed_in_code"].(tftypes.Object)
+	managedType, ok := objType.AttributeTypes["managed_in_code"].(tftypes.Object)
+	if !ok {
+		t.Fatal("managed_in_code must be an object")
+	}
 	managedValue := tftypes.NewValue(managedType, map[string]tftypes.Value{
 		"repository_url": tftypes.NewValue(tftypes.String, "https://github.com/example/config"),
 		"settings_mode":  tftypes.NewValue(tftypes.String, "notice"),
