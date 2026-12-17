@@ -4,7 +4,7 @@ page_title: "terrakube_organization_settings Resource - terrakube"
 subcategory: "Organizations"
 description: |-
   Manages organization-wide defaults and policies. Use one resource per organization. Every setting in this resource requires Terrakube 2.35.0 or later: default project, Projects landing tab, managed-in-code behavior, pull-request apply minimum, default execution mode, and default agent pool. Values are read from the organization API during refresh, so changes made in Terrakube are detected as drift.
-  The settings apply only to projects and workspaces that inherit organization defaults; explicit project/workspace overrides and personal preferences are preserved. default_execution_mode = "remote" corresponds to Agent in the UI. The default agent pool is managed through the organization defaultAgent relationship. managed_in_code.settings_mode maps notice to API value warn, and read_only to readonly. The apply minimum maps write_access to WRITE and approved_pull_request to APPROVED.
+  Inherited settings apply to projects and workspaces that inherit organization defaults; explicit project/workspace overrides and personal preferences are preserved. The default project also affects workspace project assignments, as described below. default_execution_mode = "remote" corresponds to Agent in the UI. The default agent pool is managed through the organization defaultAgent relationship. managed_in_code.settings_mode maps notice to API value warn, and read_only to readonly. The apply minimum maps write_access to WRITE and approved_pull_request to APPROVED.
   Set default_project_id = "" to clear the default project and default_agent_pool_id = "" to restore Default executor. Set managed_in_code.repository_url = "" to clear the repository; use settings_mode = "notice" to restore notice-only behavior. Omitted settings preserve their current server values. An organization execution-mode change is rejected by Terrakube while affected workspaces have active runs; wait for those runs to finish and retry.
   When migrating from terrakube_organization.execution_mode, keep the organization resource and remove only that argument, then add this resource with the organization's current mode and agent pool. Do not configure both resources to manage execution mode during migration. Destroying this resource does not delete the organization or reset its saved settings.
 ---
@@ -13,7 +13,7 @@ description: |-
 
 Manages organization-wide defaults and policies. Use one resource per organization. Every setting in this resource requires Terrakube 2.35.0 or later: default project, Projects landing tab, managed-in-code behavior, pull-request apply minimum, default execution mode, and default agent pool. Values are read from the organization API during refresh, so changes made in Terrakube are detected as drift.
 
-The settings apply only to projects and workspaces that inherit organization defaults; explicit project/workspace overrides and personal preferences are preserved. `default_execution_mode = "remote"` corresponds to Agent in the UI. The default agent pool is managed through the organization `defaultAgent` relationship. `managed_in_code.settings_mode` maps `notice` to API value `warn`, and `read_only` to `readonly`. The apply minimum maps `write_access` to `WRITE` and `approved_pull_request` to `APPROVED`.
+Inherited settings apply to projects and workspaces that inherit organization defaults; explicit project/workspace overrides and personal preferences are preserved. The default project also affects workspace project assignments, as described below. `default_execution_mode = "remote"` corresponds to Agent in the UI. The default agent pool is managed through the organization `defaultAgent` relationship. `managed_in_code.settings_mode` maps `notice` to API value `warn`, and `read_only` to `readonly`. The apply minimum maps `write_access` to `WRITE` and `approved_pull_request` to `APPROVED`.
 
 Set `default_project_id = ""` to clear the default project and `default_agent_pool_id = ""` to restore Default executor. Set `managed_in_code.repository_url = ""` to clear the repository; use `settings_mode = "notice"` to restore notice-only behavior. Omitted settings preserve their current server values. An organization execution-mode change is rejected by Terrakube while affected workspaces have active runs; wait for those runs to finish and retry.
 
@@ -39,7 +39,9 @@ variable "default_agent_pool_id" {
 }
 
 resource "terrakube_organization_settings" "platform" {
-  organization_id          = terrakube_organization.platform.id
+  organization_id = terrakube_organization.platform.id
+  # Setting a default project asynchronously assigns unassigned workspaces.
+  # Terrakube builds without the fix for issue #4207 may also move assigned workspaces.
   default_project_id       = terrakube_project.platform.id
   project_landing_tab      = "overview"
   pr_comment_apply_minimum = "approved_pull_request"
@@ -64,7 +66,7 @@ resource "terrakube_organization_settings" "platform" {
 
 - `default_agent_pool_id` (String) ID of an agent pool available to the organization (Terrakube 2.35.0+). Set to `""` to restore Default executor. If omitted, the current server value is preserved.
 - `default_execution_mode` (String) Organization default execution mode (Terrakube 2.35.0+): `remote` (Agent) or `local`.
-- `default_project_id` (String) ID of the organization default project (Terrakube 2.35.0+). Set to `""` to clear the selection. If omitted, the current server value is preserved.
+- `default_project_id` (String) ID of the organization default project (Terrakube 2.35.0+). Setting a nonempty value schedules asynchronous migration of existing unassigned workspaces; Terraform apply may finish before migration completes. On Terrakube builds containing the fix for [terrakube-io/terrakube#4207](https://github.com/terrakube-io/terrakube/issues/4207), workspaces already assigned to a project remain unchanged. Builds without that fix may also move already-assigned workspaces. A migrated workspace's inherited execution mode or agent pool may change if the destination project has different defaults. Set to `""` to clear the selection. If omitted, the current server value is preserved.
 - `managed_in_code` (Attributes) Organization settings source-control notice and optional read-only screen behavior (Terrakube 2.35.0+). Read-only mode affects the UI only; authorized API clients, including Terraform, can still update settings. (see [below for nested schema](#nestedatt--managed_in_code))
 - `pr_comment_apply_minimum` (String) Organization-wide minimum for applying from a pull request comment (Terrakube 2.35.0+): `write_access` or `approved_pull_request`. These map to API values `WRITE` and `APPROVED`. A workspace may enforce a stricter requirement.
 - `project_landing_tab` (String) Default Projects landing tab (Terrakube 2.35.0+): `overview`, `workspaces`, `variables`, `policies`, `teams`, or `general`. The server default is `overview`.

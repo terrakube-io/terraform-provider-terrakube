@@ -15,7 +15,9 @@ variable "default_agent_pool_id" {
 }
 
 resource "terrakube_organization_settings" "platform" {
-  organization_id          = terrakube_organization.platform.id
+  organization_id = terrakube_organization.platform.id
+  # Setting a default project asynchronously assigns unassigned workspaces.
+  # Terrakube builds without the fix for issue #4207 may also move assigned workspaces.
   default_project_id       = terrakube_project.platform.id
   project_landing_tab      = "overview"
   pr_comment_apply_minimum = "approved_pull_request"
