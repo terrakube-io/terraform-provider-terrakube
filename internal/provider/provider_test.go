@@ -171,7 +171,7 @@ func configureProviderWithEnv(t *testing.T, endpoint, token, identityTokenVariab
 // TestProviderSendsIdentityToken checks, on the wire, that the token comes from the variable
 // identity_token_environment_variable_name names and that TERRAKUBE_TOKEN is ignored.
 func TestProviderSendsIdentityToken(t *testing.T) {
-	const token = "workload-identity-jwt"
+	const token = "eyJhbGciOiJSUzI1NiJ9.eyJzdWIiOiJyZXBvOm9yZy9yZXBvIn0.c2lnbmF0dXJl"
 	for _, tc := range []struct {
 		name  string
 		value string
@@ -240,6 +240,35 @@ func TestProviderConfigureRejectsBadIdentityTokenSettings(t *testing.T) {
 			want:     "Missing Terrakube API Token",
 		},
 		{
+			name:     "named variable holds a Vault token, not a JWT",
+			token:    tftypes.NewValue(tftypes.String, nil),
+			variable: tftypes.NewValue(tftypes.String, "VAULT_TOKEN"),
+			env:      map[string]string{"VAULT_TOKEN": "hvs.CAESIJ7oVyK3vXq9"},
+			want:     "Invalid Terrakube identity token",
+		},
+		{
+			name:     "named variable holds an AWS secret key, not a JWT",
+			token:    tftypes.NewValue(tftypes.String, nil),
+			variable: tftypes.NewValue(tftypes.String, "AWS_SECRET_ACCESS_KEY"),
+			env:      map[string]string{"AWS_SECRET_ACCESS_KEY": "abcd1234/EFGH5678+ijklMNOP"},
+			want:     "Invalid Terrakube identity token",
+		},
+		{
+			name:     "JWT with an empty segment",
+			token:    tftypes.NewValue(tftypes.String, nil),
+			variable: tftypes.NewValue(tftypes.String, "OIDC_TOKEN"),
+			env:      map[string]string{"OIDC_TOKEN": "eyJhbGciOiJub25lIn0.eyJzdWIiOiJ4In0."},
+			want:     "Invalid Terrakube identity token",
+		},
+		{
+			// An HTTP header cannot hold a newline, so this would otherwise fail on the first request.
+			name:     "JWT with a newline inside",
+			token:    tftypes.NewValue(tftypes.String, nil),
+			variable: tftypes.NewValue(tftypes.String, "OIDC_TOKEN"),
+			env:      map[string]string{"OIDC_TOKEN": "eyJhbGciOiJSUzI1NiJ9.eyJzdWIi\nOiJ4In0.c2lnbmF0dXJl"},
+			want:     "Invalid Terrakube identity token",
+		},
+		{
 			// terraform validate rejects the empty name first, but Configure must still blame
 			// identity_token_environment_variable_name rather than token.
 			name:     "empty variable name, even with TERRAKUBE_TOKEN set",
@@ -271,6 +300,11 @@ func TestProviderConfigureRejectsBadIdentityTokenSettings(t *testing.T) {
 			// A valid name can still be a secret, such as a ghp_ token pasted in place of the name.
 			if strings.Contains(got.Detail(), "TERRAKUBE_WORKLOAD_IDENTITY_TOKEN_TERRAKUBE") {
 				t.Errorf("detail = %q, must not repeat the variable name", got.Detail())
+			}
+			for _, value := range tt.env {
+				if value = strings.TrimSpace(value); value != "" && strings.Contains(got.Detail(), value) {
+					t.Errorf("detail = %q, must not repeat the variable's value", got.Detail())
+				}
 			}
 			if resp.ResourceData != nil || resp.DataSourceData != nil {
 				t.Error("provider data must not be set when configuration fails")
