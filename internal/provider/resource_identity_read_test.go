@@ -24,14 +24,11 @@ func configuredProviderServer(t *testing.T, endpoint string) tfprotov6.ProviderS
 	if _, err := server.GetProviderSchema(ctx, &tfprotov6.GetProviderSchemaRequest{}); err != nil {
 		t.Fatal(err)
 	}
-	providerType := tftypes.Object{AttributeTypes: map[string]tftypes.Type{
-		"endpoint": tftypes.String, "token": tftypes.String, "insecure_http_client": tftypes.Bool,
-	}}
-	config, err := tfprotov6.NewDynamicValue(providerType, tftypes.NewValue(providerType, map[string]tftypes.Value{
-		"endpoint":             tftypes.NewValue(tftypes.String, endpoint),
-		"token":                tftypes.NewValue(tftypes.String, "test-token"),
-		"insecure_http_client": tftypes.NewValue(tftypes.Bool, nil),
-	}))
+	config, err := tfprotov6.NewDynamicValue(providerConfigType, providerConfig(
+		tftypes.NewValue(tftypes.String, endpoint),
+		tftypes.NewValue(tftypes.String, "test-token"),
+		tftypes.NewValue(tftypes.String, nil),
+	))
 	if err != nil {
 		t.Fatal(err)
 	}
