@@ -231,12 +231,6 @@ func TestProviderConfigureRejectsBadIdentityTokenSettings(t *testing.T) {
 			want:     "Missing Terrakube API Token",
 		},
 		{
-			name:     "both token and identity_token_environment_variable_name",
-			token:    tftypes.NewValue(tftypes.String, "test-token"),
-			variable: tftypes.NewValue(tftypes.String, "TERRAKUBE_WORKLOAD_IDENTITY_TOKEN_TERRAKUBE"),
-			want:     "Conflicting Terrakube API token settings",
-		},
-		{
 			name:     "unknown variable name",
 			token:    tftypes.NewValue(tftypes.String, nil),
 			variable: tftypes.NewValue(tftypes.String, tftypes.UnknownValue),
@@ -303,6 +297,21 @@ func TestProviderValidateRejectsBadIdentityTokenVariableName(t *testing.T) {
 				t.Fatalf("unexpected errors: %v", errs)
 			}
 		})
+	}
+}
+
+func TestProviderValidateRejectsTokenWithIdentityToken(t *testing.T) {
+	errs := validateProviderConfig(t, providerConfig(
+		tftypes.NewValue(tftypes.String, "https://terrakube.example.com"),
+		tftypes.NewValue(tftypes.String, "test-token"),
+		tftypes.NewValue(tftypes.String, "TERRAKUBE_OIDC_TOKEN"),
+	))
+	if len(errs) != 1 || errs[0].Summary != "Invalid Attribute Combination" {
+		t.Fatalf("got %v, want one Invalid Attribute Combination error", errs)
+	}
+	// Terraform quotes the line of the attribute an error is on, and that must not be the token's.
+	if want := tftypes.NewAttributePath().WithAttributeName("identity_token_environment_variable_name"); !errs[0].Attribute.Equal(want) {
+		t.Errorf("attribute = %v, want %v", errs[0].Attribute, want)
 	}
 }
 
