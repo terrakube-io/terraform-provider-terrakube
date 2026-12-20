@@ -142,6 +142,9 @@ provider "terrakube" {
 }
 ```
 
+The provider reads the token once, when Terraform configures it, and does not refresh it. Terrakube
+checks the token's expiry on every request, so a long apply fails if the token expires before it ends.
+
 In GitLab CI, the `id_tokens` keyword puts a token straight into a variable. A Terrakube run cannot issue
 a token for the provider yet; see [terrakube#3822](https://github.com/terrakube-io/terrakube/issues/3822).
 
