@@ -171,34 +171,45 @@ func configureProviderWithEnv(t *testing.T, endpoint, token, identityTokenVariab
 // TestProviderSendsIdentityToken checks, on the wire, that the token comes from the variable
 // identity_token_environment_variable_name names and that TERRAKUBE_TOKEN is ignored.
 func TestProviderSendsIdentityToken(t *testing.T) {
-	var gotAuth string
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		gotAuth = r.Header.Get("Authorization")
-		w.Header().Set("Content-Type", "application/vnd.api+json")
-		_, _ = w.Write([]byte(`{"data":[]}`))
-	}))
-	defer server.Close()
+	const token = "workload-identity-jwt"
+	for _, tc := range []struct {
+		name  string
+		value string
+	}{
+		{"token", token},
+		{"token with surrounding whitespace and a trailing newline", " \t" + token + "\n"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var gotAuth string
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				gotAuth = r.Header.Get("Authorization")
+				w.Header().Set("Content-Type", "application/vnd.api+json")
+				_, _ = w.Write([]byte(`{"data":[]}`))
+			}))
+			defer server.Close()
 
-	resp := configureProviderWithEnv(t,
-		tftypes.NewValue(tftypes.String, server.URL),
-		tftypes.NewValue(tftypes.String, nil),
-		tftypes.NewValue(tftypes.String, "TERRAKUBE_WORKLOAD_IDENTITY_TOKEN_TERRAKUBE"),
-		map[string]string{
-			"TERRAKUBE_WORKLOAD_IDENTITY_TOKEN_TERRAKUBE": "workload-identity-jwt",
-			"TERRAKUBE_TOKEN": "static-token",
+			resp := configureProviderWithEnv(t,
+				tftypes.NewValue(tftypes.String, server.URL),
+				tftypes.NewValue(tftypes.String, nil),
+				tftypes.NewValue(tftypes.String, "TERRAKUBE_WORKLOAD_IDENTITY_TOKEN_TERRAKUBE"),
+				map[string]string{
+					"TERRAKUBE_WORKLOAD_IDENTITY_TOKEN_TERRAKUBE": tc.value,
+					"TERRAKUBE_TOKEN": "static-token",
+				})
+			if resp.Diagnostics.HasError() {
+				t.Fatalf("unexpected diagnostics: %v", resp.Diagnostics)
+			}
+			connection, ok := resp.ResourceData.(*TerrakubeConnectionData)
+			if !ok || connection.Client == nil {
+				t.Fatalf("ResourceData = %#v, want *TerrakubeConnectionData with a client", resp.ResourceData)
+			}
+			if _, err := connection.Client.Organizations.List(context.Background(), nil); err != nil {
+				t.Fatalf("list organizations: %v", err)
+			}
+			if gotAuth != "Bearer "+token {
+				t.Errorf("Authorization = %q, want %q", gotAuth, "Bearer "+token)
+			}
 		})
-	if resp.Diagnostics.HasError() {
-		t.Fatalf("unexpected diagnostics: %v", resp.Diagnostics)
-	}
-	connection, ok := resp.ResourceData.(*TerrakubeConnectionData)
-	if !ok || connection.Client == nil {
-		t.Fatalf("ResourceData = %#v, want *TerrakubeConnectionData with a client", resp.ResourceData)
-	}
-	if _, err := connection.Client.Organizations.List(context.Background(), nil); err != nil {
-		t.Fatalf("list organizations: %v", err)
-	}
-	if gotAuth != "Bearer workload-identity-jwt" {
-		t.Errorf("Authorization = %q, want %q", gotAuth, "Bearer workload-identity-jwt")
 	}
 }
 
@@ -220,6 +231,13 @@ func TestProviderConfigureRejectsBadIdentityTokenSettings(t *testing.T) {
 				"TERRAKUBE_TOKEN": "static-token",
 			},
 			want: "Missing Terrakube API Token",
+		},
+		{
+			name:     "named variable is only whitespace",
+			token:    tftypes.NewValue(tftypes.String, nil),
+			variable: tftypes.NewValue(tftypes.String, "TERRAKUBE_WORKLOAD_IDENTITY_TOKEN_TERRAKUBE"),
+			env:      map[string]string{"TERRAKUBE_WORKLOAD_IDENTITY_TOKEN_TERRAKUBE": " \n"},
+			want:     "Missing Terrakube API Token",
 		},
 		{
 			// terraform validate rejects the empty name first, but Configure must still blame

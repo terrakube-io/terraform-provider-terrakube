@@ -6,6 +6,7 @@ package provider
 import (
 	"context"
 	"os"
+	"strings"
 
 	"github.com/hashicorp/terraform-plugin-framework-validators/providervalidator"
 	"github.com/hashicorp/terraform-plugin-framework/path"
@@ -170,7 +171,8 @@ func (p *TerrakubeProvider) Configure(ctx context.Context, req provider.Configur
 
 	useIdentityToken := !config.IdentityTokenEnvironmentVariableName.IsNull()
 	if useIdentityToken {
-		token = os.Getenv(config.IdentityTokenEnvironmentVariableName.ValueString())
+		// CI often writes a token from a file, with a trailing newline.
+		token = strings.TrimSpace(os.Getenv(config.IdentityTokenEnvironmentVariableName.ValueString()))
 	}
 
 	if !config.InsecureHttpClient.IsNull() {
