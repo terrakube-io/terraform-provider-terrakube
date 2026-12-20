@@ -7,6 +7,7 @@ import (
 	"context"
 	"os"
 
+	"github.com/hashicorp/terraform-plugin-framework-validators/providervalidator"
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-log/tflog"
 
@@ -24,6 +25,7 @@ import (
 var (
 	_ provider.Provider                       = &TerrakubeProvider{}
 	_ provider.ProviderWithEphemeralResources = &TerrakubeProvider{}
+	_ provider.ProviderWithConfigValidators   = &TerrakubeProvider{}
 )
 
 // TerrakubeProvider defines the provider implementation.
@@ -102,6 +104,14 @@ func (p *TerrakubeProvider) Schema(ctx context.Context, req provider.SchemaReque
 	}
 }
 
+// ConfigValidators runs at terraform validate, and again with known values before Configure.
+func (p *TerrakubeProvider) ConfigValidators(_ context.Context) []provider.ConfigValidator {
+	return []provider.ConfigValidator{
+		// The error is on the first path, so Terraform quotes that line of the configuration, not the token.
+		providervalidator.Conflicting(path.MatchRoot("identity_token_environment_variable_name"), path.MatchRoot("token")),
+	}
+}
+
 func (p *TerrakubeProvider) Configure(ctx context.Context, req provider.ConfigureRequest, resp *provider.ConfigureResponse) {
 	tflog.Info(ctx, "Retrieving provider data from configuration")
 
@@ -136,14 +146,6 @@ func (p *TerrakubeProvider) Configure(ctx context.Context, req provider.Configur
 			"Unknown Terrakube identity token environment variable",
 			"The provider cannot create the Terrakube API client as there is an unknown configuration value for the name of "+
 				"the identity token environment variable. Set the name statically in the configuration.",
-		)
-	}
-
-	if !config.Token.IsNull() && !config.IdentityTokenEnvironmentVariableName.IsNull() {
-		resp.Diagnostics.AddAttributeError(
-			path.Root("identity_token_environment_variable_name"),
-			"Conflicting Terrakube API token settings",
-			"Set either token or identity_token_environment_variable_name, not both.",
 		)
 	}
 
