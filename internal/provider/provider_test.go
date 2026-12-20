@@ -306,7 +306,7 @@ func TestProviderConfigureRejectsBadIdentityTokenSettings(t *testing.T) {
 					t.Errorf("detail = %q, must not repeat the variable's value", got.Detail())
 				}
 			}
-			if resp.ResourceData != nil || resp.DataSourceData != nil {
+			if resp.ResourceData != nil || resp.DataSourceData != nil || resp.EphemeralResourceData != nil {
 				t.Error("provider data must not be set when configuration fails")
 			}
 		})
@@ -420,7 +420,7 @@ func TestProviderConfigureRejectsMissingOrUnknownSettings(t *testing.T) {
 			if got := resp.Diagnostics.Errors()[0].Summary(); got != tt.want {
 				t.Errorf("summary = %q, want %q", got, tt.want)
 			}
-			if resp.ResourceData != nil || resp.DataSourceData != nil {
+			if resp.ResourceData != nil || resp.DataSourceData != nil || resp.EphemeralResourceData != nil {
 				t.Error("provider data must not be set when configuration fails")
 			}
 		})
