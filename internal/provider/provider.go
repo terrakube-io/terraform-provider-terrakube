@@ -192,7 +192,8 @@ func (p *TerrakubeProvider) Configure(ctx context.Context, req provider.Configur
 		)
 	}
 
-	if token == "" && useIdentityToken {
+	switch {
+	case useIdentityToken && token == "":
 		resp.Diagnostics.AddAttributeError(
 			path.Root("identity_token_environment_variable_name"),
 			"Missing Terrakube API Token",
@@ -201,7 +202,15 @@ func (p *TerrakubeProvider) Configure(ctx context.Context, req provider.Configur
 				"TERRAKUBE_WORKLOAD_IDENTITY_AUDIENCE_<NAME> on the workspace to get a token in "+
 				"TERRAKUBE_WORKLOAD_IDENTITY_TOKEN_<NAME>. Elsewhere, export the variable with a token yourself.",
 		)
-	} else if token == "" {
+	case useIdentityToken && !compactJWT.MatchString(token):
+		resp.Diagnostics.AddAttributeError(
+			path.Root("identity_token_environment_variable_name"),
+			"Invalid Terrakube identity token",
+			"The provider cannot create the Terrakube API client as the environment variable named by "+
+				"identity_token_environment_variable_name does not hold a JWT, three base64url segments separated by dots. "+
+				"Check that it names the variable that holds the OIDC token. The value is not shown in case it is a secret.",
+		)
+	case token == "":
 		resp.Diagnostics.AddAttributeError(
 			path.Root("token"),
 			"Missing Terrakube API Token",

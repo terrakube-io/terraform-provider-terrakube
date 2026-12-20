@@ -10,6 +10,11 @@ import (
 // environmentVariableName matches a POSIX environment variable name.
 var environmentVariableName = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
 
+// compactJWT matches a compact JWS, three base64url segments, which an OIDC ID token is. Checking
+// for one catches a name that points at the wrong variable, such as one holding a cloud secret,
+// before the provider sends it to the endpoint.
+var compactJWT = regexp.MustCompile(`^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$`)
+
 // environmentVariableNameValidator checks that identity_token_environment_variable_name is a
 // variable name. Its diagnostic never repeats the value, as a token pasted in place of the name
 // is a secret.
