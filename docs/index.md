@@ -76,75 +76,74 @@ provider "terrakube" {
 ### Workload identity
 
 Instead of an API token, the provider can send an OIDC token from an identity provider that Terrakube
-trusts through a federated credential (see `terrakube_federated_credential`). The token acts as the team
-whose name matches the federated credential's name. Set `identity_token_environment_variable_name` to the name
-of the environment variable that holds the token. The token is read only from that variable: `token`
-and `TERRAKUBE_TOKEN` are not used.
+trusts through a federated credential (see `terrakube_federated_credential`), such as GitHub Actions or
+GitLab CI, so a pipeline needs no long-lived Terrakube secret. Set `identity_token_environment_variable_name`
+to the name of the environment variable that holds the token. The token is read only from that variable:
+`token` and `TERRAKUBE_TOKEN` are not used.
 
-A Terrakube run can authenticate with its own workload identity token, so a workspace that manages
-Terrakube needs no long-lived secret. Set `TERRAKUBE_WORKLOAD_IDENTITY_AUDIENCE_TERRAKUBE` on the
-workspace, and Terrakube puts a fresh token for each step in `TERRAKUBE_WORKLOAD_IDENTITY_TOKEN_TERRAKUBE`.
-Create a federated credential with Terrakube's workload identity issuer and that audience, with claim
-conditions that name the workspace, and a team of the same name:
+A token acts as the team whose name matches the federated credential that accepts it. To let GitHub
+Actions runs on the main branch of one repository manage Terrakube, create a federated credential for
+GitHub's issuer, a claim condition that names the repository and branch, and a team of the same name:
 
 ```terraform
 data "terrakube_organization" "org" {
   name = "my-organization"
 }
 
-data "terrakube_workspace" "manager" {
-  name         = "terrakube-manager"
-  organization = data.terrakube_organization.org.name
+# Trust GitHub Actions tokens issued for this audience...
+resource "terrakube_federated_credential" "github" {
+  name       = "github-terrakube-config"
+  issuer_url = "https://token.actions.githubusercontent.com"
+  audience   = "terrakube"
 }
 
-# Terrakube issues the workspace's token for this audience.
-resource "terrakube_workspace_variable" "terrakube_audience" {
-  organization_id = data.terrakube_organization.org.id
-  workspace_id    = data.terrakube_workspace.manager.id
-  key             = "TERRAKUBE_WORKLOAD_IDENTITY_AUDIENCE_TERRAKUBE"
-  value           = "terrakube-manager"
-  description     = "Audience of the workload identity token the terrakube provider sends"
-  category        = "ENV"
-  sensitive       = false
-  hcl             = false
-}
-
-# Trust tokens from Terrakube's workload identity issuer for that audience...
-resource "terrakube_federated_credential" "manager" {
-  name = "terrakube-manager"
-  # The API's URL, unless the server overrides the dynamic credentials hostname.
-  issuer_url = "https://terrakube-api.example.com"
-  audience   = terrakube_workspace_variable.terrakube_audience.value
-}
-
-# ...but only this workspace's.
-resource "terrakube_federated_credential_claim" "manager_workspace" {
-  federated_credential_id = terrakube_federated_credential.manager.id
+# ...but only from the main branch of one repository. A token from a pull request
+# or another branch has a different subject, so it is not accepted.
+resource "terrakube_federated_credential_claim" "main_branch" {
+  federated_credential_id = terrakube_federated_credential.github.id
   claim_key               = "sub"
-  claim_value             = "organization:my-organization:workspace:terrakube-manager"
+  claim_value             = "repo:my-org/terrakube-config:ref:refs/heads/main"
 }
 
 # A token the credential accepts acts as the team with the same name.
-resource "terrakube_team" "manager" {
-  name            = terrakube_federated_credential.manager.name
+resource "terrakube_team" "github" {
+  name            = terrakube_federated_credential.github.name
   organization_id = data.terrakube_organization.org.id
   role            = "write" # can manage workspaces
 }
 ```
 
-Then point the workspace's provider at the token:
+In the workflow, request a token for that audience and put it in an environment variable:
+
+```yaml
+permissions:
+  id-token: write # lets the job request an OIDC token
+  contents: read
+
+steps:
+  # ...
+  - name: Get a Terrakube token
+    run: |
+      token=$(curl -sSf -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+        "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=terrakube" | jq -r .value)
+      echo "::add-mask::$token"
+      echo "TERRAKUBE_OIDC_TOKEN=$token" >> "$GITHUB_ENV"
+  - run: terraform apply -auto-approve
+```
+
+Then point the provider at that variable:
 
 ```terraform
-# In a Terrakube run, authenticate with the run's own workload identity token
-# instead of an API token. Terrakube puts the token in this variable when the
-# workspace sets TERRAKUBE_WORKLOAD_IDENTITY_AUDIENCE_TERRAKUBE.
+# Authenticate with an OIDC token that a Terrakube federated credential trusts,
+# instead of an API token. The CI job puts the token in this variable.
 provider "terrakube" {
   endpoint                                 = "https://terrakube-api.example.com"
-  identity_token_environment_variable_name = "TERRAKUBE_WORKLOAD_IDENTITY_TOKEN_TERRAKUBE"
+  identity_token_environment_variable_name = "TERRAKUBE_OIDC_TOKEN"
 }
 ```
 
-To run the same configuration outside Terrakube, export that variable with a token yourself.
+In GitLab CI, the `id_tokens` keyword puts a token straight into a variable. A Terrakube run cannot issue
+a token for the provider yet; see [terrakube#3822](https://github.com/terrakube-io/terrakube/issues/3822).
 
 `insecure_http_client` turns off TLS certificate checks. Use it only to test against a server with a
 self-signed certificate.
@@ -164,6 +163,6 @@ To bring existing Terrakube objects under management, see
 ### Optional
 
 - `endpoint` (String) Terrakube API Endpoint. Example: https://terrakube-api.minikube.net, can also be specified with environment variable `TERRAKUBE_ENDPOINT`.
-- `identity_token_environment_variable_name` (String) Name of an environment variable holding an OIDC token from an identity provider that a Terrakube federated credential trusts, for example `TERRAKUBE_WORKLOAD_IDENTITY_TOKEN_TERRAKUBE` in a Terrakube run. The provider sends that token instead of an API token, so a run needs no long-lived secret. When set, the token is read only from this variable: `token` and `TERRAKUBE_TOKEN` are not used, and setting `token` as well is an error.
+- `identity_token_environment_variable_name` (String) Name of an environment variable holding an OIDC token from an identity provider that a Terrakube federated credential trusts, such as a token a GitHub Actions or GitLab CI job requests. The provider sends that token instead of an API token, so a pipeline needs no long-lived secret. When set, the token is read only from this variable: `token` and `TERRAKUBE_TOKEN` are not used, and setting `token` as well is an error.
 - `insecure_http_client` (Boolean) Disable https certificate validation, default is `false`.
 - `token` (String, Sensitive) Access Token generated in Terrakube UI (https://docs.terrakube.io/user-guide/organizations/api-tokens), can also be specificed with environment variable `TERRAKUBE_TOKEN`.

@@ -92,9 +92,9 @@ func (p *TerrakubeProvider) Schema(ctx context.Context, req provider.SchemaReque
 			"identity_token_environment_variable_name": schema.StringAttribute{
 				Optional: true,
 				Description: "Name of an environment variable holding an OIDC token from an identity provider that a Terrakube " +
-					"federated credential trusts, for example `TERRAKUBE_WORKLOAD_IDENTITY_TOKEN_TERRAKUBE` in a Terrakube run. " +
-					"The provider sends that token instead of an API token, so a run needs no long-lived secret. When set, the token " +
-					"is read only from this variable: `token` and `TERRAKUBE_TOKEN` are not used, and setting `token` as well is an error.",
+					"federated credential trusts, such as a token a GitHub Actions or GitLab CI job requests. The provider sends " +
+					"that token instead of an API token, so a pipeline needs no long-lived secret. When set, the token is read only " +
+					"from this variable: `token` and `TERRAKUBE_TOKEN` are not used, and setting `token` as well is an error.",
 				Validators: []validator.String{environmentVariableNameValidator{}},
 			},
 			"insecure_http_client": schema.BoolAttribute{
@@ -198,9 +198,8 @@ func (p *TerrakubeProvider) Configure(ctx context.Context, req provider.Configur
 			path.Root("identity_token_environment_variable_name"),
 			"Missing Terrakube API Token",
 			"The provider cannot create the Terrakube API client as the environment variable named by "+
-				"identity_token_environment_variable_name is unset or empty. In a Terrakube run, set "+
-				"TERRAKUBE_WORKLOAD_IDENTITY_AUDIENCE_<NAME> on the workspace to get a token in "+
-				"TERRAKUBE_WORKLOAD_IDENTITY_TOKEN_<NAME>. Elsewhere, export the variable with a token yourself.",
+				"identity_token_environment_variable_name is unset or empty. Set it to an OIDC token from an identity "+
+				"provider that a Terrakube federated credential trusts, such as one a GitHub Actions or GitLab CI job requests.",
 		)
 	case useIdentityToken && !compactJWT.MatchString(token):
 		resp.Diagnostics.AddAttributeError(

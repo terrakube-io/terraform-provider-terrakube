@@ -191,10 +191,10 @@ func TestProviderSendsIdentityToken(t *testing.T) {
 			resp := configureProviderWithEnv(t,
 				tftypes.NewValue(tftypes.String, server.URL),
 				tftypes.NewValue(tftypes.String, nil),
-				tftypes.NewValue(tftypes.String, "TERRAKUBE_WORKLOAD_IDENTITY_TOKEN_TERRAKUBE"),
+				tftypes.NewValue(tftypes.String, "TERRAKUBE_OIDC_TOKEN"),
 				map[string]string{
-					"TERRAKUBE_WORKLOAD_IDENTITY_TOKEN_TERRAKUBE": tc.value,
-					"TERRAKUBE_TOKEN": "static-token",
+					"TERRAKUBE_OIDC_TOKEN": tc.value,
+					"TERRAKUBE_TOKEN":      "static-token",
 				})
 			if resp.Diagnostics.HasError() {
 				t.Fatalf("unexpected diagnostics: %v", resp.Diagnostics)
@@ -225,18 +225,18 @@ func TestProviderConfigureRejectsBadIdentityTokenSettings(t *testing.T) {
 		{
 			name:     "named variable is empty, even with TERRAKUBE_TOKEN set",
 			token:    tftypes.NewValue(tftypes.String, nil),
-			variable: tftypes.NewValue(tftypes.String, "TERRAKUBE_WORKLOAD_IDENTITY_TOKEN_TERRAKUBE"),
+			variable: tftypes.NewValue(tftypes.String, "TERRAKUBE_OIDC_TOKEN"),
 			env: map[string]string{
-				"TERRAKUBE_WORKLOAD_IDENTITY_TOKEN_TERRAKUBE": "",
-				"TERRAKUBE_TOKEN": "static-token",
+				"TERRAKUBE_OIDC_TOKEN": "",
+				"TERRAKUBE_TOKEN":      "static-token",
 			},
 			want: "Missing Terrakube API Token",
 		},
 		{
 			name:     "named variable is only whitespace",
 			token:    tftypes.NewValue(tftypes.String, nil),
-			variable: tftypes.NewValue(tftypes.String, "TERRAKUBE_WORKLOAD_IDENTITY_TOKEN_TERRAKUBE"),
-			env:      map[string]string{"TERRAKUBE_WORKLOAD_IDENTITY_TOKEN_TERRAKUBE": " \n"},
+			variable: tftypes.NewValue(tftypes.String, "TERRAKUBE_OIDC_TOKEN"),
+			env:      map[string]string{"TERRAKUBE_OIDC_TOKEN": " \n"},
 			want:     "Missing Terrakube API Token",
 		},
 		{
@@ -298,7 +298,7 @@ func TestProviderConfigureRejectsBadIdentityTokenSettings(t *testing.T) {
 				t.Errorf("diagnostic %v is not on %s", got, identityTokenVariablePath)
 			}
 			// A valid name can still be a secret, such as a ghp_ token pasted in place of the name.
-			if strings.Contains(got.Detail(), "TERRAKUBE_WORKLOAD_IDENTITY_TOKEN_TERRAKUBE") {
+			if strings.Contains(got.Detail(), "TERRAKUBE_OIDC_TOKEN") {
 				t.Errorf("detail = %q, must not repeat the variable name", got.Detail())
 			}
 			for _, value := range tt.env {
