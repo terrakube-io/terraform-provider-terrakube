@@ -7,11 +7,17 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/hashicorp/terraform-plugin-framework/diag"
+	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/provider"
 	"github.com/hashicorp/terraform-plugin-framework/provider/schema"
+	"github.com/hashicorp/terraform-plugin-framework/providerserver"
 	"github.com/hashicorp/terraform-plugin-framework/tfsdk"
+	"github.com/hashicorp/terraform-plugin-go/tfprotov6"
 	"github.com/hashicorp/terraform-plugin-go/tftypes"
 )
+
+var identityTokenVariablePath = path.Root("identity_token_environment_variable_name")
 
 // TestProviderClientSendsUserAgentAndToken configures the provider against a test server
 // and sends a request through the client it hands to resources, so the headers are checked
@@ -88,6 +94,52 @@ func TestNewTerrakubeClientTLSVerification(t *testing.T) {
 	}
 }
 
+var providerConfigType = tftypes.Object{AttributeTypes: map[string]tftypes.Type{
+	"endpoint": tftypes.String,
+	"token":    tftypes.String,
+	"identity_token_environment_variable_name": tftypes.String,
+	"insecure_http_client":                     tftypes.Bool,
+}}
+
+// providerConfig is a provider block with insecure_http_client unset.
+func providerConfig(endpoint, token, identityTokenVariable tftypes.Value) tftypes.Value {
+	return tftypes.NewValue(providerConfigType, map[string]tftypes.Value{
+		"endpoint": endpoint,
+		"token":    token,
+		"identity_token_environment_variable_name": identityTokenVariable,
+		"insecure_http_client":                     tftypes.NewValue(tftypes.Bool, nil),
+	})
+}
+
+// validateProviderConfig runs the checks terraform validate runs on the provider block, through
+// the provider's protocol server.
+func validateProviderConfig(t *testing.T, config tftypes.Value) []*tfprotov6.Diagnostic {
+	t.Helper()
+	ctx := context.Background()
+	server, err := providerserver.NewProtocol6WithError(New("test")())()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := server.GetProviderSchema(ctx, &tfprotov6.GetProviderSchemaRequest{}); err != nil {
+		t.Fatal(err)
+	}
+	value, err := tfprotov6.NewDynamicValue(providerConfigType, config)
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp, err := server.ValidateProviderConfig(ctx, &tfprotov6.ValidateProviderConfigRequest{Config: &value})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var errs []*tfprotov6.Diagnostic
+	for _, d := range resp.Diagnostics {
+		if d.Severity == tfprotov6.DiagnosticSeverityError {
+			errs = append(errs, d)
+		}
+	}
+	return errs
+}
+
 func configureProvider(t *testing.T, endpoint, token tftypes.Value) *provider.ConfigureResponse {
 	t.Helper()
 	return configureProviderWithEnv(t, endpoint, token, tftypes.NewValue(tftypes.String, nil), nil)
@@ -107,18 +159,7 @@ func configureProviderWithEnv(t *testing.T, endpoint, token, identityTokenVariab
 	schemaResp := &provider.SchemaResponse{}
 	p.Schema(context.Background(), provider.SchemaRequest{}, schemaResp)
 
-	objType := tftypes.Object{AttributeTypes: map[string]tftypes.Type{
-		"endpoint": tftypes.String,
-		"token":    tftypes.String,
-		"identity_token_environment_variable_name": tftypes.String,
-		"insecure_http_client":                     tftypes.Bool,
-	}}
-	raw := tftypes.NewValue(objType, map[string]tftypes.Value{
-		"endpoint": endpoint,
-		"token":    token,
-		"identity_token_environment_variable_name": identityTokenVariable,
-		"insecure_http_client":                     tftypes.NewValue(tftypes.Bool, nil),
-	})
+	raw := providerConfig(endpoint, token, identityTokenVariable)
 
 	resp := &provider.ConfigureResponse{}
 	p.Configure(context.Background(), provider.ConfigureRequest{
@@ -164,12 +205,11 @@ func TestProviderSendsIdentityToken(t *testing.T) {
 func TestProviderConfigureRejectsBadIdentityTokenSettings(t *testing.T) {
 	endpoint := tftypes.NewValue(tftypes.String, "https://terrakube.example.com")
 	tests := []struct {
-		name         string
-		token        tftypes.Value
-		variable     tftypes.Value
-		env          map[string]string
-		want         string
-		wantInDetail string
+		name     string
+		token    tftypes.Value
+		variable tftypes.Value
+		env      map[string]string
+		want     string
 	}{
 		{
 			name:     "named variable is empty, even with TERRAKUBE_TOKEN set",
@@ -179,8 +219,16 @@ func TestProviderConfigureRejectsBadIdentityTokenSettings(t *testing.T) {
 				"TERRAKUBE_WORKLOAD_IDENTITY_TOKEN_TERRAKUBE": "",
 				"TERRAKUBE_TOKEN": "static-token",
 			},
-			want:         "Missing Terrakube API Token",
-			wantInDetail: "TERRAKUBE_WORKLOAD_IDENTITY_TOKEN_TERRAKUBE",
+			want: "Missing Terrakube API Token",
+		},
+		{
+			// terraform validate rejects the empty name first, but Configure must still blame
+			// identity_token_environment_variable_name rather than token.
+			name:     "empty variable name, even with TERRAKUBE_TOKEN set",
+			token:    tftypes.NewValue(tftypes.String, nil),
+			variable: tftypes.NewValue(tftypes.String, ""),
+			env:      map[string]string{"TERRAKUBE_TOKEN": "static-token"},
+			want:     "Missing Terrakube API Token",
 		},
 		{
 			name:     "both token and identity_token_environment_variable_name",
@@ -205,11 +253,54 @@ func TestProviderConfigureRejectsBadIdentityTokenSettings(t *testing.T) {
 			if got.Summary() != tt.want {
 				t.Errorf("summary = %q, want %q", got.Summary(), tt.want)
 			}
-			if !strings.Contains(got.Detail(), tt.wantInDetail) {
-				t.Errorf("detail = %q, want it to mention %q", got.Detail(), tt.wantInDetail)
+			if withPath, ok := got.(diag.DiagnosticWithPath); !ok || !withPath.Path().Equal(identityTokenVariablePath) {
+				t.Errorf("diagnostic %v is not on %s", got, identityTokenVariablePath)
+			}
+			// A valid name can still be a secret, such as a ghp_ token pasted in place of the name.
+			if strings.Contains(got.Detail(), "TERRAKUBE_WORKLOAD_IDENTITY_TOKEN_TERRAKUBE") {
+				t.Errorf("detail = %q, must not repeat the variable name", got.Detail())
 			}
 			if resp.ResourceData != nil || resp.DataSourceData != nil {
 				t.Error("provider data must not be set when configuration fails")
+			}
+		})
+	}
+}
+
+// TestProviderValidateRejectsBadIdentityTokenVariableName checks names at terraform validate. A
+// value that is not a name may be a token pasted in its place, so the error must not repeat it.
+func TestProviderValidateRejectsBadIdentityTokenVariableName(t *testing.T) {
+	endpoint := tftypes.NewValue(tftypes.String, "https://terrakube.example.com")
+	noToken := tftypes.NewValue(tftypes.String, nil)
+	wantPath := tftypes.NewAttributePath().WithAttributeName("identity_token_environment_variable_name")
+
+	for _, name := range []string{
+		"",
+		"1_TOKEN",
+		"OIDC-TOKEN",
+		"eyJhbGciOiJSUzI1NiJ9.eyJzdWIiOiJyZXBvOm9yZy9yZXBvIn0.c2lnbmF0dXJl",
+	} {
+		t.Run(name, func(t *testing.T) {
+			errs := validateProviderConfig(t, providerConfig(endpoint, noToken, tftypes.NewValue(tftypes.String, name)))
+			if len(errs) != 1 {
+				t.Fatalf("got %d errors, want 1: %v", len(errs), errs)
+			}
+			if errs[0].Summary != "Invalid identity token environment variable name" {
+				t.Errorf("summary = %q", errs[0].Summary)
+			}
+			if !errs[0].Attribute.Equal(wantPath) {
+				t.Errorf("attribute = %v, want %v", errs[0].Attribute, wantPath)
+			}
+			if name != "" && strings.Contains(errs[0].Summary+errs[0].Detail, name) {
+				t.Errorf("diagnostic repeats the rejected value: %q", errs[0].Detail)
+			}
+		})
+	}
+
+	for _, name := range []string{"TERRAKUBE_OIDC_TOKEN", "_token1"} {
+		t.Run(name, func(t *testing.T) {
+			if errs := validateProviderConfig(t, providerConfig(endpoint, noToken, tftypes.NewValue(tftypes.String, name))); len(errs) != 0 {
+				t.Fatalf("unexpected errors: %v", errs)
 			}
 		})
 	}

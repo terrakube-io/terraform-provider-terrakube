@@ -15,6 +15,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/provider"
 	"github.com/hashicorp/terraform-plugin-framework/provider/schema"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
+	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	terrakube "github.com/terrakube-io/terrakube-go"
 )
@@ -91,6 +92,7 @@ func (p *TerrakubeProvider) Schema(ctx context.Context, req provider.SchemaReque
 					"federated credential trusts, for example `TERRAKUBE_WORKLOAD_IDENTITY_TOKEN_TERRAKUBE` in a Terrakube run. " +
 					"The provider sends that token instead of an API token, so a run needs no long-lived secret. When set, the token " +
 					"is read only from this variable: `token` and `TERRAKUBE_TOKEN` are not used, and setting `token` as well is an error.",
+				Validators: []validator.String{environmentVariableNameValidator{}},
 			},
 			"insecure_http_client": schema.BoolAttribute{
 				Optional:    true,
@@ -164,10 +166,9 @@ func (p *TerrakubeProvider) Configure(ctx context.Context, req provider.Configur
 		token = config.Token.ValueString()
 	}
 
-	identityTokenVariable := ""
-	if !config.IdentityTokenEnvironmentVariableName.IsNull() {
-		identityTokenVariable = config.IdentityTokenEnvironmentVariableName.ValueString()
-		token = os.Getenv(identityTokenVariable)
+	useIdentityToken := !config.IdentityTokenEnvironmentVariableName.IsNull()
+	if useIdentityToken {
+		token = os.Getenv(config.IdentityTokenEnvironmentVariableName.ValueString())
 	}
 
 	if !config.InsecureHttpClient.IsNull() {
@@ -187,12 +188,12 @@ func (p *TerrakubeProvider) Configure(ctx context.Context, req provider.Configur
 		)
 	}
 
-	if token == "" && identityTokenVariable != "" {
+	if token == "" && useIdentityToken {
 		resp.Diagnostics.AddAttributeError(
 			path.Root("identity_token_environment_variable_name"),
 			"Missing Terrakube API Token",
-			"The provider cannot create the Terrakube API client as the environment variable "+identityTokenVariable+
-				", named by identity_token_environment_variable_name, is unset or empty. In a Terrakube run, set "+
+			"The provider cannot create the Terrakube API client as the environment variable named by "+
+				"identity_token_environment_variable_name is unset or empty. In a Terrakube run, set "+
 				"TERRAKUBE_WORKLOAD_IDENTITY_AUDIENCE_<NAME> on the workspace to get a token in "+
 				"TERRAKUBE_WORKLOAD_IDENTITY_TOKEN_<NAME>. Elsewhere, export the variable with a token yourself.",
 		)
