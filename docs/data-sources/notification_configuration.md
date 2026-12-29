@@ -44,4 +44,4 @@ data "terrakube_notification_configuration" "prod_alerts" {
 - `id` (String) Notification configuration ID
 - `message_style` (String) Notification message format: `DETAILED` or `SIMPLE`
 - `template_ids` (List of String) Template IDs this configuration is narrowed to. Empty means it applies to every template.
-- `trigger_statuses` (List of String) Job statuses that trigger this notification
+- `trigger_statuses` (List of String) Job statuses or DRIFT_DETECTED (Terrakube 2.35+) that trigger this notification.

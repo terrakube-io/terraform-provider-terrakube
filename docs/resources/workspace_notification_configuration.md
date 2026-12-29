@@ -35,7 +35,7 @@ resource "terrakube_workspace_notification_configuration" "security_team_slack" 
   destination_url  = "https://hooks.slack.com/services/AAA/BBB/CCC"
   active           = true
   message_style    = "SIMPLE"
-  trigger_statuses = ["failed", "waitingApproval"]
+  trigger_statuses = ["DRIFT_DETECTED"] # Terrakube 2.35+
   # Narrow to specific templates; omit (or leave empty) to apply to every template.
   template_ids = [data.terrakube_organization_template.security_scan.id]
 }
@@ -70,7 +70,7 @@ resource "terrakube_workspace_notification_configuration" "signed_webhook" {
 - `destination_url` (String) Destination URL for the channel (Slack/Teams incoming webhook URL, or the target URL for a generic webhook).
 - `name` (String) Notification configuration name
 - `organization_id` (String) Terrakube organization id. Changing this forces a new resource.
-- `trigger_statuses` (List of String) Job statuses that trigger this notification. Valid values: `pending`, `waitingApproval`, `approved`, `queue`, `running`, `completed`, `noChanges`, `notExecuted`, `rejected`, `cancelled`, `failed`, `unknown`, `NeverExecuted`.
+- `trigger_statuses` (List of String) Job statuses or DRIFT_DETECTED (Terrakube 2.35+) that trigger this notification. Valid values: `pending`, `waitingApproval`, `approved`, `queue`, `running`, `completed`, `noChanges`, `notExecuted`, `rejected`, `cancelled`, `failed`, `unknown`, `NeverExecuted`.
 - `workspace_id` (String) Terrakube workspace id. Changing this forces a new resource.
 
 ### Optional

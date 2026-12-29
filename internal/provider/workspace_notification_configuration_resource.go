@@ -122,7 +122,7 @@ func (r *WorkspaceNotificationConfigurationResource) Schema(ctx context.Context,
 			"trigger_statuses": schema.ListAttribute{
 				Required:    true,
 				ElementType: types.StringType,
-				Description: "Job statuses that trigger this notification. Valid values: `pending`, `waitingApproval`, `approved`, `queue`, `running`, `completed`, `noChanges`, `notExecuted`, `rejected`, `cancelled`, `failed`, `unknown`, `NeverExecuted`.",
+				Description: "Job statuses or DRIFT_DETECTED (Terrakube 2.35+) that trigger this notification. Valid values: `pending`, `waitingApproval`, `approved`, `queue`, `running`, `completed`, `noChanges`, `notExecuted`, `rejected`, `cancelled`, `failed`, `unknown`, `NeverExecuted`.",
 				Validators: []validator.List{
 					listvalidator.ValueStringsAre(stringvalidator.OneOf(notificationJobStatusValues...)),
 				},
@@ -242,7 +242,7 @@ func (r *WorkspaceNotificationConfigurationResource) Read(ctx context.Context, r
 	}
 	statuses := make([]string, 0, len(triggers))
 	for _, t := range triggers {
-		statuses = append(statuses, t.JobStatus)
+		statuses = append(statuses, notificationStatus(t))
 	}
 	triggerList, listDiags := types.ListValueFrom(ctx, types.StringType, statuses)
 	resp.Diagnostics.Append(listDiags...)

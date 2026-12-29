@@ -55,7 +55,7 @@ func syncNotificationTriggers(ctx context.Context, c *terrakube.Client, configID
 
 	currentByStatus := make(map[string]string, len(current))
 	for _, t := range current {
-		currentByStatus[t.JobStatus] = t.ID
+		currentByStatus[notificationStatus(t)] = t.ID
 	}
 	desiredSet := make(map[string]bool, len(desired))
 	for _, s := range desired {
@@ -67,6 +67,9 @@ func syncNotificationTriggers(ctx context.Context, c *terrakube.Client, configID
 			continue
 		}
 		p := terrakube.Patch{Attributes: map[string]any{"jobStatus": status}}
+		if status == "DRIFT_DETECTED" {
+			p.Attributes = map[string]any{"eventType": status}
+		}
 		if _, err := c.NotificationTriggers.CreateFieldsByConfiguration(ctx, configID, p); err != nil {
 			reportClientError(&diags, fmt.Sprintf("creating notification trigger %q", status), err)
 			return diags
@@ -127,4 +130,12 @@ func signingSecretForUpdate(ctx context.Context, config tfsdk.Config, planned, s
 		return &empty, diags
 	}
 	return nil, diags
+}
+
+// Drift triggers have no job status. Keep the existing trigger list usable for both event types.
+func notificationStatus(t *terrakube.NotificationTrigger) string {
+	if t.EventType != nil && *t.EventType == "DRIFT_DETECTED" {
+		return *t.EventType
+	}
+	return t.JobStatus
 }
