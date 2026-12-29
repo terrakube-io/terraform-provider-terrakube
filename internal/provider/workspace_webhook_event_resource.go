@@ -31,16 +31,17 @@ type WorkspaceWebhookEventResource struct {
 }
 
 type WorkspaceWebhookEventResourceModel struct {
-	ID                types.String `tfsdk:"id"`
-	WebhookId         types.String `tfsdk:"webhook_id"`
-	Event             types.String `tfsdk:"event"`
-	Branch            types.List   `tfsdk:"branch"`
-	Path              types.List   `tfsdk:"path"`
-	PathType          types.String `tfsdk:"path_type"`
-	Priority          types.Int64  `tfsdk:"priority"`
-	TemplateId        types.String `tfsdk:"template_id"`
-	PrWorkflowEnabled types.Bool   `tfsdk:"pr_workflow_enabled"`
-	PrApplyEnabled    types.Bool   `tfsdk:"pr_apply_enabled"`
+	PRApplyRequirement types.String `tfsdk:"pr_apply_requirement"`
+	ID                 types.String `tfsdk:"id"`
+	WebhookId          types.String `tfsdk:"webhook_id"`
+	Event              types.String `tfsdk:"event"`
+	Branch             types.List   `tfsdk:"branch"`
+	Path               types.List   `tfsdk:"path"`
+	PathType           types.String `tfsdk:"path_type"`
+	Priority           types.Int64  `tfsdk:"priority"`
+	TemplateId         types.String `tfsdk:"template_id"`
+	PrWorkflowEnabled  types.Bool   `tfsdk:"pr_workflow_enabled"`
+	PrApplyEnabled     types.Bool   `tfsdk:"pr_apply_enabled"`
 }
 
 // Allowed values for the path_type attribute. They mirror the server-side
@@ -132,6 +133,7 @@ func (r *WorkspaceWebhookEventResource) Schema(ctx context.Context, req resource
 				Default:     booldefault.StaticBool(false),
 				Description: "Post plan results as a comment on the pull/merge request (`PULL_REQUEST` events only), and accept a `terrakube plan` PR-comment command to re-run it.",
 			},
+			"pr_apply_requirement": schema.StringAttribute{Optional: true, Computed: true, Description: "PR apply permission for Terrakube 2.35+. The stricter organization or webhook requirement wins.", Validators: []validator.String{stringvalidator.OneOf("WRITE", "APPROVED")}},
 			"pr_apply_enabled": schema.BoolAttribute{
 				Optional:    true,
 				Computed:    true,
@@ -158,7 +160,7 @@ func webhookEventAttributes(ctx context.Context, plan WorkspaceWebhookEventResou
 	if !plan.Path.IsNull() && !plan.Path.IsUnknown() {
 		diags.Append(plan.Path.ElementsAs(ctx, &pathList, false)...)
 	}
-	return map[string]any{
+	attributes := patchAttributes{
 		"priority":          plan.Priority.ValueInt64(),
 		"event":             plan.Event.ValueString(),
 		"branch":            strings.Join(branchList, ","),
@@ -167,7 +169,9 @@ func webhookEventAttributes(ctx context.Context, plan WorkspaceWebhookEventResou
 		"templateId":        plan.TemplateId.ValueString(),
 		"prWorkflowEnabled": plan.PrWorkflowEnabled.ValueBool(),
 		"prApplyEnabled":    plan.PrApplyEnabled.ValueBool(),
-	}, diags
+	}
+	attributes.createString("prApplyRequirement", plan.PRApplyRequirement)
+	return attributes, diags
 }
 
 func (r *WorkspaceWebhookEventResource) Create(ctx context.Context, req resource.CreateRequest, resp *resource.CreateResponse) {
@@ -226,6 +230,15 @@ func (r *WorkspaceWebhookEventResource) Create(ctx context.Context, req resource
 	id, _ := result.Results[0].Data["id"].(string)
 	plan.ID = types.StringValue(id)
 	plan.Priority = types.Int64Value(plan.Priority.ValueInt64()) // the priority sent: 0 when the plan had none
+	// Atomic creation can return only an ID. Read the server default when the plan left it unknown.
+	if plan.PRApplyRequirement.IsUnknown() {
+		created, readErr := r.client.WebhookEvents.GetByID(ctx, id)
+		if readErr != nil {
+			reportClientError(&resp.Diagnostics, "reading PR approval requirement", readErr)
+			return
+		}
+		plan.PRApplyRequirement = types.StringPointerValue(created.PRApplyRequirement)
+	}
 
 	tflog.Info(ctx, "Workspace Webhook Event Resource Created", map[string]any{"success": true})
 
@@ -291,6 +304,7 @@ func webhookEventToModel(ctx context.Context, event *terrakube.WebhookEvent, mod
 	model.Priority = types.Int64Value(int64(event.Priority))
 	model.PrWorkflowEnabled = types.BoolValue(event.PRWorkflowEnabled)
 	model.PrApplyEnabled = types.BoolValue(event.PRApplyEnabled)
+	model.PRApplyRequirement = types.StringPointerValue(event.PRApplyRequirement)
 
 	branchList, branchDiags := types.ListValueFrom(ctx, types.StringType, strings.Split(event.Branch, ","))
 	diags.Append(branchDiags...)

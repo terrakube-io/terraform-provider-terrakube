@@ -33,8 +33,9 @@ resource "terrakube_workspace_webhook_event" "pull_request" {
   priority    = 100
   template_id = data.terrakube_organization_template.plan.id
 
-  pr_workflow_enabled = true
-  pr_apply_enabled    = false
+  pr_workflow_enabled  = true
+  pr_apply_enabled     = false
+  pr_apply_requirement = "APPROVED" # Terrakube 2.35+
 }
 
 # Plan and apply on pushes to main. path_type defaults to REGEX, so each path

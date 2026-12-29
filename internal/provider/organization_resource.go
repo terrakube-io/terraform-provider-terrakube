@@ -24,6 +24,7 @@ type OrganizationResource struct {
 }
 
 type OrganizationResourceModel struct {
+	PRApplyMinRequirement   types.String `tfsdk:"pr_apply_min_requirement"`
 	ManagedInCodeRepository types.String `tfsdk:"managed_in_code_repository"`
 	ManagedInCodeMode       types.String `tfsdk:"managed_in_code_mode"`
 	ProjectLandingTab       types.String `tfsdk:"project_landing_tab"`
@@ -47,6 +48,8 @@ func (r *OrganizationResource) Schema(ctx context.Context, req resource.SchemaRe
 		MarkdownDescription: "Creates an Organization on Terrakube instance.",
 
 		Attributes: map[string]schema.Attribute{
+			"pr_apply_min_requirement": schema.StringAttribute{Optional: true, Computed: true, Description: "Minimum PR apply permission, WRITE or APPROVED. The stricter organization or webhook setting wins. Requires Terrakube 2.35 or later."},
+
 			"managed_in_code_repository": schema.StringAttribute{Optional: true, Description: "HTTP or HTTPS repository that manages this organization. Requires Terrakube 2.35 or later."},
 			"managed_in_code_mode":       schema.StringAttribute{Optional: true, Description: "Use warn or readonly for changes outside the repository. Requires Terrakube 2.35 or later."},
 			"project_landing_tab":        schema.StringAttribute{Optional: true, Description: "Default landing tab for projects. Requires Terrakube 2.35 or later."},
@@ -94,6 +97,7 @@ func (r *OrganizationResource) Create(ctx context.Context, req resource.CreateRe
 	attributes.createString("managedInCodeRepository", plan.ManagedInCodeRepository)
 	attributes.createString("managedInCodeMode", plan.ManagedInCodeMode)
 	attributes.createString("projectLandingTab", plan.ProjectLandingTab)
+	attributes.createString("prApplyMinRequirement", plan.PRApplyMinRequirement)
 	attributes.createString("description", plan.Description)
 	attributes.createString("executionMode", plan.ExecutionMode)
 	attributes.createString("icon", plan.Icon)
@@ -154,6 +158,7 @@ func (r *OrganizationResource) Update(ctx context.Context, req resource.UpdateRe
 	attributes.updateString("managedInCodeRepository", plan.ManagedInCodeRepository, state.ManagedInCodeRepository)
 	attributes.updateString("managedInCodeMode", plan.ManagedInCodeMode, state.ManagedInCodeMode)
 	attributes.updateString("projectLandingTab", plan.ProjectLandingTab, state.ProjectLandingTab)
+	attributes.updateString("prApplyMinRequirement", plan.PRApplyMinRequirement, state.PRApplyMinRequirement)
 	attributes.updateString("description", plan.Description, state.Description)
 	attributes.updateString("executionMode", plan.ExecutionMode, state.ExecutionMode)
 	attributes.updateString("icon", plan.Icon, state.Icon)
@@ -226,6 +231,7 @@ func (r *OrganizationResource) ImportState(ctx context.Context, req resource.Imp
 func setOrganizationState(model *OrganizationResourceModel, organization *terrakube.Organization) {
 	model.Name = types.StringValue(organization.Name)
 	model.Description = types.StringPointerValue(organization.Description)
+	model.PRApplyMinRequirement = types.StringPointerValue(organization.PRApplyMinRequirement)
 	model.ManagedInCodeRepository = types.StringPointerValue(organization.ManagedInCodeRepository)
 	model.ManagedInCodeMode = types.StringPointerValue(organization.ManagedInCodeMode)
 	model.ProjectLandingTab = types.StringPointerValue(organization.ProjectLandingTab)
