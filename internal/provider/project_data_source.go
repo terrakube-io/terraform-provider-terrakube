@@ -17,10 +17,16 @@ var (
 )
 
 type ProjectDataSourceModel struct {
-	ID           types.String `tfsdk:"id"`
-	Organization types.String `tfsdk:"organization"`
-	Name         types.String `tfsdk:"name"`
-	Description  types.String `tfsdk:"description"`
+	OwnerTeam               types.String `tfsdk:"owner_team"`
+	LandingTab              types.String `tfsdk:"landing_tab"`
+	DefaultTerraformVersion types.String `tfsdk:"default_terraform_version"`
+	DefaultTemplate         types.String `tfsdk:"default_template"`
+	DefaultExecutionMode    types.String `tfsdk:"default_execution_mode"`
+	InheritAgent            types.Bool   `tfsdk:"inherit_agent"`
+	ID                      types.String `tfsdk:"id"`
+	Organization            types.String `tfsdk:"organization"`
+	Name                    types.String `tfsdk:"name"`
+	Description             types.String `tfsdk:"description"`
 }
 
 type ProjectDataSource struct {
@@ -43,6 +49,13 @@ func (d *ProjectDataSource) Schema(_ context.Context, _ datasource.SchemaRequest
 	resp.Schema = schema.Schema{
 		MarkdownDescription: "Looks up a project by name. Unlike most data sources, it takes the organization's name, not its ID.",
 		Attributes: map[string]schema.Attribute{
+			"owner_team":                schema.StringAttribute{Computed: true, Description: "Team responsible for this project. Requires Terrakube 2.35 or later."},
+			"landing_tab":               schema.StringAttribute{Computed: true, Description: "Landing tab for the project. Requires Terrakube 2.35 or later."},
+			"default_terraform_version": schema.StringAttribute{Computed: true, Description: "Default Terraform version for new workspaces. Requires Terrakube 2.35 or later."},
+			"default_template":          schema.StringAttribute{Computed: true, Description: "Default template ID for new workspaces. Requires Terrakube 2.35 or later."},
+			"default_execution_mode":    schema.StringAttribute{Computed: true, Description: "Project execution mode, remote or local. Requires Terrakube 2.35 or later."},
+			"inherit_agent":             schema.BoolAttribute{Computed: true, Description: "Inherit the default agent from the organization. Requires Terrakube 2.35 or later."},
+
 			"id": schema.StringAttribute{
 				Computed:    true,
 				Description: "ID of the project.",
@@ -99,6 +112,12 @@ func (d *ProjectDataSource) Read(ctx context.Context, req datasource.ReadRequest
 	state.ID = types.StringValue(data.ID)
 	state.Name = types.StringValue(data.Name)
 	state.Description = types.StringPointerValue(data.Description)
+	state.OwnerTeam = types.StringPointerValue(data.OwnerTeam)
+	state.LandingTab = types.StringPointerValue(data.LandingTab)
+	state.DefaultTerraformVersion = types.StringPointerValue(data.DefaultTerraformVersion)
+	state.DefaultTemplate = types.StringPointerValue(data.DefaultTemplate)
+	state.DefaultExecutionMode = types.StringPointerValue(data.DefaultExecutionMode)
+	state.InheritAgent = types.BoolPointerValue(data.InheritAgent)
 
 	diags := resp.State.Set(ctx, &state)
 	resp.Diagnostics.Append(diags...)

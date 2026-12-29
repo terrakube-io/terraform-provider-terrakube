@@ -15,11 +15,14 @@ var (
 )
 
 type OrganizationDataSourceModel struct {
-	ID            types.String `tfsdk:"id"`
-	Name          types.String `tfsdk:"name"`
-	Description   types.String `tfsdk:"description"`
-	ExecutionMode types.String `tfsdk:"execution_mode"`
-	Icon          types.String `tfsdk:"icon"`
+	ManagedInCodeRepository types.String `tfsdk:"managed_in_code_repository"`
+	ManagedInCodeMode       types.String `tfsdk:"managed_in_code_mode"`
+	ProjectLandingTab       types.String `tfsdk:"project_landing_tab"`
+	ID                      types.String `tfsdk:"id"`
+	Name                    types.String `tfsdk:"name"`
+	Description             types.String `tfsdk:"description"`
+	ExecutionMode           types.String `tfsdk:"execution_mode"`
+	Icon                    types.String `tfsdk:"icon"`
 }
 
 type OrganizationDataSource struct {
@@ -42,6 +45,10 @@ func (d *OrganizationDataSource) Schema(_ context.Context, _ datasource.SchemaRe
 	resp.Schema = schema.Schema{
 		MarkdownDescription: "Looks up an organization by name. Most other resources and data sources take the organization's `id` as `organization_id`.",
 		Attributes: map[string]schema.Attribute{
+			"managed_in_code_repository": schema.StringAttribute{Computed: true, Description: "HTTP or HTTPS repository that manages this organization. Requires Terrakube 2.35 or later."},
+			"managed_in_code_mode":       schema.StringAttribute{Computed: true, Description: "Use warn or readonly for changes outside the repository. Requires Terrakube 2.35 or later."},
+			"project_landing_tab":        schema.StringAttribute{Computed: true, Description: "Default landing tab for projects. Requires Terrakube 2.35 or later."},
+
 			"id": schema.StringAttribute{
 				Computed:    true,
 				Description: "ID of the organization.",

@@ -33,6 +33,9 @@ resource "terrakube_organization" "platform" {
 
 - `description` (String) Organization description
 - `icon` (String) Organization icon in format name:color
+- `managed_in_code_mode` (String) Use warn or readonly for changes outside the repository. Requires Terrakube 2.35 or later.
+- `managed_in_code_repository` (String) HTTP or HTTPS repository that manages this organization. Requires Terrakube 2.35 or later.
+- `project_landing_tab` (String) Default landing tab for projects. Requires Terrakube 2.35 or later.
 
 ### Read-Only
 
