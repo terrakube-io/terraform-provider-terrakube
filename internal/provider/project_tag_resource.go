@@ -168,6 +168,7 @@ func (r *ProjectTagResource) Read(ctx context.Context, req resource.ReadRequest,
 		return
 	}
 
+	resp.Diagnostics.Append(projectTagIdentity.set(ctx, req.State, resp.Identity)...)
 	projectTag, err := r.client.ProjectTags.Get(ctx, state.OrganizationId.ValueString(), state.ProjectId.ValueString(), state.ID.ValueString())
 	if terrakube.IsNotFound(err) {
 		tflog.Warn(ctx, "Project tag not found, removing from state", map[string]any{"id": state.ID.ValueString()})
