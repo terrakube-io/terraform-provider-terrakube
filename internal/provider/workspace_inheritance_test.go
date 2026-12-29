@@ -16,3 +16,11 @@ func TestWorkspaceInheritance(t *testing.T) {
 		t.Fatal("legacy workspace should have no inherited settings")
 	}
 }
+
+func TestWorkspaceDriftMetrics(t *testing.T) {
+	var m WorkspaceCliResourceModel
+	setWorkspaceCliState(&m, &tk.Workspace{DriftDetectionEnabled: new(false), DriftAdd: new(0), CurrentMonthlyCost: new(1.25)})
+	if m.DriftDetectionEnabled.IsNull() || m.DriftAdd.IsNull() || !m.DriftDestroy.IsNull() || m.CurrentMonthlyCost.ValueFloat64() != 1.25 {
+		t.Fatal("zero, missing and decimal metrics must be preserved")
+	}
+}

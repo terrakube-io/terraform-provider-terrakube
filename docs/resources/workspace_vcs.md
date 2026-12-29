@@ -113,6 +113,11 @@ resource "terrakube_workspace_vcs" "network" {
 - `allow_remote_apply` (Boolean) Wether to allow remote apply. By default false to respect VCS philosophy.
 - `branch` (String) Workspace VCS branch
 - `description` (String) Workspace VCS description
+- `drift_auto_remediate` (Boolean) Allow automatic remediation of detected drift. Requires Terrakube 2.35 or later.
+- `drift_cron` (String) Cron expression for custom drift checks. Requires Terrakube 2.35 or later.
+- `drift_detection_enabled` (Boolean) Enable scheduled drift checks. Requires Terrakube 2.35 or later.
+- `drift_schedule_mode` (String) Drift check schedule mode. Requires Terrakube 2.35 or later.
+- `drift_timezone` (String) Time zone for drift checks. Requires Terrakube 2.35 or later.
 - `execution_mode` (String) Workspace VCS execution mode (remote or local)
 - `folder` (String) Workspace VCS folder
 - `global_remote_state` (Boolean) Whether every workspace in the organization may read this workspace's state through the `terraform_remote_state` data source. Leave unset to preserve the server value (true on creation). Set to false and list the readers in `shared_ids` to share the state with chosen workspaces only.
@@ -130,10 +135,24 @@ resource "terrakube_workspace_vcs" "network" {
 
 ### Read-Only
 
+- `cost_currency` (String) Currency of the monthly estimate. Requires Terrakube 2.35 or later.
+- `cost_updated_at` (String) Time of the latest cost update. Requires Terrakube 2.35 or later.
+- `current_monthly_cost` (Number) Current estimated monthly cost. Requires Terrakube 2.35 or later.
+- `drift_add` (Number) Additions in the latest drift plan. Requires Terrakube 2.35 or later.
+- `drift_auto_paused` (Boolean) Whether the server paused checks after failures. Requires Terrakube 2.35 or later.
+- `drift_change` (Number) Changes in the latest drift plan. Requires Terrakube 2.35 or later.
+- `drift_consecutive_failures` (Number) Consecutive failed checks. Requires Terrakube 2.35 or later.
+- `drift_destroy` (Number) Destructions in the latest drift plan. Requires Terrakube 2.35 or later.
+- `drift_first_seen` (String) Time when drift was first detected. Requires Terrakube 2.35 or later.
+- `drift_job_id` (Number) Job ID of the latest drift check. Requires Terrakube 2.35 or later.
+- `drift_last_checked` (String) Time of the last drift check. Requires Terrakube 2.35 or later.
+- `drift_status` (String) Latest drift status. Requires Terrakube 2.35 or later.
 - `effective_agent_id` (String) Resolved agent ID after inheritance. Requires Terrakube 2.35 or later.
 - `effective_execution_mode` (String) Resolved execution mode after inheritance. Requires Terrakube 2.35 or later.
 - `id` (String) Workspace CLI Id
 - `policy_compliance_status` (String) OPA Policy compliance status: UNKNOWN, COMPLIANT, NON_COMPLIANT, or EXEMPTED
+- `policy_hard_violations` (Number) Hard policy violations. Requires Terrakube 2.35 or later.
+- `policy_soft_violations` (Number) Soft policy violations. Requires Terrakube 2.35 or later.
 
 ## Import
 

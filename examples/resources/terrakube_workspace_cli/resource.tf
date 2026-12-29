@@ -56,8 +56,10 @@ resource "terrakube_workspace_cli" "payments_api" {
 
   # Optional: pin this workspace's remote runs to a specific self-hosted
   # executor agent instead of the organization's default executor.
-  agent_id               = data.terrakube_self_hosted_agent.agent.id
-  inherit_execution_mode = true
-  inherit_agent          = false
-  project_remote_state   = false
+  agent_id                = data.terrakube_self_hosted_agent.agent.id
+  inherit_execution_mode  = true
+  inherit_agent           = false
+  project_remote_state    = false
+  drift_detection_enabled = true
+  drift_schedule_mode     = "NIGHTLY_BATCH"
 }
