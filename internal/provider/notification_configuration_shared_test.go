@@ -300,3 +300,21 @@ func indexOf(haystack, needle string) int {
 	}
 	return -1
 }
+
+func TestDriftOnlyTrigger(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		body, err := io.ReadAll(r.Body)
+		if err != nil || !contains(string(body), `"eventType":"DRIFT_DETECTED"`) || contains(string(body), "jobStatus") {
+			t.Errorf("invalid drift body %s: %v", body, err)
+		}
+		w.WriteHeader(http.StatusCreated)
+	}))
+	defer server.Close()
+	c := newTestClient(server.Client(), server.URL)
+	if d := syncNotificationTriggers(t.Context(), c, "c", nil, []string{"DRIFT_DETECTED"}); d.HasError() {
+		t.Fatal(d)
+	}
+	if notificationStatus(&terrakube.NotificationTrigger{EventType: new("DRIFT_DETECTED")}) != "DRIFT_DETECTED" {
+		t.Fatal("drift trigger lost on refresh")
+	}
+}

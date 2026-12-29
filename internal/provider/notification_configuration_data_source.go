@@ -88,7 +88,7 @@ func (d *NotificationConfigurationDataSource) Schema(_ context.Context, _ dataso
 			"trigger_statuses": schema.ListAttribute{
 				Computed:    true,
 				ElementType: types.StringType,
-				Description: "Job statuses that trigger this notification",
+				Description: "Job statuses or DRIFT_DETECTED (Terrakube 2.35+) that trigger this notification.",
 			},
 			"template_ids": schema.ListAttribute{
 				Computed:    true,
@@ -143,7 +143,7 @@ func (d *NotificationConfigurationDataSource) Read(ctx context.Context, req data
 	}
 	statuses := make([]string, 0, len(triggers))
 	for _, t := range triggers {
-		statuses = append(statuses, t.JobStatus)
+		statuses = append(statuses, notificationStatus(t))
 	}
 	triggerList, listDiags := types.ListValueFrom(ctx, types.StringType, statuses)
 	resp.Diagnostics.Append(listDiags...)

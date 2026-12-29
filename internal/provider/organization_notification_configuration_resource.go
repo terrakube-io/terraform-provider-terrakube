@@ -28,6 +28,7 @@ var _ resource.ResourceWithIdentity = &OrganizationNotificationConfigurationReso
 var _ resource.ResourceWithConfigValidators = &OrganizationNotificationConfigurationResource{}
 
 var notificationJobStatusValues = []string{
+	"DRIFT_DETECTED",
 	"pending", "waitingApproval", "approved", "queue", "running",
 	"completed", "noChanges", "notExecuted", "rejected", "cancelled",
 	"failed", "unknown", "NeverExecuted",
@@ -122,7 +123,7 @@ func (r *OrganizationNotificationConfigurationResource) Schema(ctx context.Conte
 			"trigger_statuses": schema.ListAttribute{
 				Required:    true,
 				ElementType: types.StringType,
-				Description: "Job statuses that trigger this notification. Valid values: `pending`, `waitingApproval`, `approved`, `queue`, `running`, `completed`, `noChanges`, `notExecuted`, `rejected`, `cancelled`, `failed`, `unknown`, `NeverExecuted`.",
+				Description: "Job statuses or DRIFT_DETECTED (Terrakube 2.35+) that trigger this notification. Valid values: `pending`, `waitingApproval`, `approved`, `queue`, `running`, `completed`, `noChanges`, `notExecuted`, `rejected`, `cancelled`, `failed`, `unknown`, `NeverExecuted`.",
 				Validators: []validator.List{
 					listvalidator.ValueStringsAre(stringvalidator.OneOf(notificationJobStatusValues...)),
 				},
@@ -242,7 +243,7 @@ func (r *OrganizationNotificationConfigurationResource) Read(ctx context.Context
 	}
 	statuses := make([]string, 0, len(triggers))
 	for _, t := range triggers {
-		statuses = append(statuses, t.JobStatus)
+		statuses = append(statuses, notificationStatus(t))
 	}
 	triggerList, listDiags := types.ListValueFrom(ctx, types.StringType, statuses)
 	resp.Diagnostics.Append(listDiags...)
