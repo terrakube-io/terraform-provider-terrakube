@@ -1,0 +1,1 @@
+terraform import terrakube_project_tag.example organization_id,project_id,assignment_id
