@@ -32,6 +32,11 @@ type WorkspaceVcsResource struct {
 }
 
 type WorkspaceVcsResourceModel struct {
+	InheritExecutionMode            types.Bool   `tfsdk:"inherit_execution_mode"`
+	InheritAgent                    types.Bool   `tfsdk:"inherit_agent"`
+	ProjectRemoteState              types.Bool   `tfsdk:"project_remote_state"`
+	EffectiveExecutionMode          types.String `tfsdk:"effective_execution_mode"`
+	EffectiveAgentID                types.String `tfsdk:"effective_agent_id"`
 	RestrictApplyToConfiguredBranch types.Bool   `tfsdk:"restrict_apply_to_configured_branch"`
 	RequireApproveToApply           types.Bool   `tfsdk:"require_approve_to_apply"`
 	ID                              types.String `tfsdk:"id"`
@@ -71,6 +76,12 @@ func (r *WorkspaceVcsResource) Schema(ctx context.Context, req resource.SchemaRe
 			"with cloud provider API use CLI workspace instead.",
 
 		Attributes: map[string]schema.Attribute{
+			"inherit_execution_mode":   schema.BoolAttribute{Optional: true, Computed: true, Description: "Use the execution mode inherited from the project or organization. Requires Terrakube 2.35 or later."},
+			"inherit_agent":            schema.BoolAttribute{Optional: true, Computed: true, Description: "Use the agent inherited from the project or organization. Requires Terrakube 2.35 or later."},
+			"project_remote_state":     schema.BoolAttribute{Optional: true, Computed: true, Description: "Share state with workspaces in this project. Requires Terrakube 2.35 or later."},
+			"effective_execution_mode": schema.StringAttribute{Computed: true, Description: "Resolved execution mode after inheritance. Requires Terrakube 2.35 or later."},
+			"effective_agent_id":       schema.StringAttribute{Computed: true, Description: "Resolved agent ID after inheritance. Requires Terrakube 2.35 or later."},
+
 			"id": schema.StringAttribute{
 				Computed:    true,
 				Description: "Workspace CLI Id",
@@ -214,6 +225,9 @@ func (r *WorkspaceVcsResource) Create(ctx context.Context, req resource.CreateRe
 
 	attributes := patchAttributes{}
 	attributes.createString("name", plan.Name)
+	attributes.createBool("inheritExecutionMode", plan.InheritExecutionMode)
+	attributes.createBool("inheritAgent", plan.InheritAgent)
+	attributes.createBool("projectRemoteState", plan.ProjectRemoteState)
 	attributes.createString("description", plan.Description)
 	attributes.createString("source", plan.Repository)
 	attributes.createString("branch", plan.Branch)
@@ -305,6 +319,9 @@ func (r *WorkspaceVcsResource) Update(ctx context.Context, req resource.UpdateRe
 
 	attributes := patchAttributes{}
 	attributes.updateString("name", plan.Name, state.Name)
+	attributes.updateBool("inheritExecutionMode", plan.InheritExecutionMode, state.InheritExecutionMode)
+	attributes.updateBool("inheritAgent", plan.InheritAgent, state.InheritAgent)
+	attributes.updateBool("projectRemoteState", plan.ProjectRemoteState, state.ProjectRemoteState)
 	attributes.updateString("description", plan.Description, state.Description)
 	attributes.updateString("source", plan.Repository, state.Repository)
 	attributes.updateString("branch", plan.Branch, state.Branch)
@@ -424,6 +441,11 @@ func (r *WorkspaceVcsResource) ImportState(ctx context.Context, req resource.Imp
 func setWorkspaceVcsState(model *WorkspaceVcsResourceModel, workspace *terrakube.Workspace) {
 	model.Name = types.StringValue(workspace.Name)
 	model.Description = types.StringPointerValue(workspace.Description)
+	model.InheritExecutionMode = types.BoolPointerValue(workspace.InheritExecutionMode)
+	model.InheritAgent = types.BoolPointerValue(workspace.InheritAgent)
+	model.ProjectRemoteState = types.BoolPointerValue(workspace.ProjectRemoteState)
+	model.EffectiveExecutionMode = types.StringPointerValue(workspace.EffectiveExecutionMode)
+	model.EffectiveAgentID = types.StringPointerValue(workspace.EffectiveAgentID)
 	model.Repository = types.StringValue(workspace.Source)
 	model.Branch = types.StringValue(workspace.Branch)
 	model.IaCType = types.StringValue(workspace.IaCType)

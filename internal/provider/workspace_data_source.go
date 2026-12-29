@@ -19,6 +19,11 @@ type WorkspaceDataSource struct {
 }
 
 type WorkspaceDataSourceModel struct {
+	InheritExecutionMode            types.Bool   `tfsdk:"inherit_execution_mode"`
+	InheritAgent                    types.Bool   `tfsdk:"inherit_agent"`
+	ProjectRemoteState              types.Bool   `tfsdk:"project_remote_state"`
+	EffectiveExecutionMode          types.String `tfsdk:"effective_execution_mode"`
+	EffectiveAgentID                types.String `tfsdk:"effective_agent_id"`
 	RestrictApplyToConfiguredBranch types.Bool   `tfsdk:"restrict_apply_to_configured_branch"`
 	RequireApproveToApply           types.Bool   `tfsdk:"require_approve_to_apply"`
 	ID                              types.String `tfsdk:"id"`
@@ -59,6 +64,12 @@ func (d *WorkspaceDataSource) Schema(_ context.Context, _ datasource.SchemaReque
 	resp.Schema = schema.Schema{
 		MarkdownDescription: "Looks up a workspace by name and reads its settings. Unlike most data sources, it takes the organization's name, not its ID, and returns `organization_id` as well.",
 		Attributes: map[string]schema.Attribute{
+			"inherit_execution_mode":   schema.BoolAttribute{Computed: true, Description: "Use the execution mode inherited from the project or organization. Requires Terrakube 2.35 or later."},
+			"inherit_agent":            schema.BoolAttribute{Computed: true, Description: "Use the agent inherited from the project or organization. Requires Terrakube 2.35 or later."},
+			"project_remote_state":     schema.BoolAttribute{Computed: true, Description: "Share state with workspaces in this project. Requires Terrakube 2.35 or later."},
+			"effective_execution_mode": schema.StringAttribute{Computed: true, Description: "Resolved execution mode after inheritance. Requires Terrakube 2.35 or later."},
+			"effective_agent_id":       schema.StringAttribute{Computed: true, Description: "Resolved agent ID after inheritance. Requires Terrakube 2.35 or later."},
+
 			"restrict_apply_to_configured_branch": schema.BoolAttribute{Computed: true, Description: "Restrict infrastructure-changing runs to the configured workspace branch (Terrakube 2.34.0+)"},
 			"require_approve_to_apply":            schema.BoolAttribute{Computed: true, Description: "Require approval permission to start an apply without a preceding approval step (Terrakube 2.34.0+)"},
 			"id": schema.StringAttribute{
@@ -178,6 +189,11 @@ func (d *WorkspaceDataSource) Read(ctx context.Context, req datasource.ReadReque
 	}
 	state.ID = types.StringValue(data.ID)
 	state.Description = types.StringPointerValue(data.Description)
+	state.InheritExecutionMode = types.BoolPointerValue(data.InheritExecutionMode)
+	state.InheritAgent = types.BoolPointerValue(data.InheritAgent)
+	state.ProjectRemoteState = types.BoolPointerValue(data.ProjectRemoteState)
+	state.EffectiveExecutionMode = types.StringPointerValue(data.EffectiveExecutionMode)
+	state.EffectiveAgentID = types.StringPointerValue(data.EffectiveAgentID)
 	state.Source = types.StringValue(data.Source)
 	state.Branch = types.StringValue(data.Branch)
 	state.Folder = types.StringValue(data.Folder)
