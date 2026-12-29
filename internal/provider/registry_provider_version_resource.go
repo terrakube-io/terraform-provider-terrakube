@@ -37,6 +37,9 @@ type RegistryProviderVersionResource struct {
 }
 
 type RegistryProviderVersionResourceModel struct {
+	Verified           types.Bool   `tfsdk:"verified"`
+	SigningKeyID       types.String `tfsdk:"signing_key_id"`
+	DocumentationID    types.String `tfsdk:"documentation_id"`
 	ID                 types.String `tfsdk:"id"`
 	OrganizationId     types.String `tfsdk:"organization_id"`
 	ProviderId         types.String `tfsdk:"provider_id"`
@@ -59,6 +62,9 @@ func (r *RegistryProviderVersionResource) Schema(_ context.Context, _ resource.S
 	resp.Schema = schema.Schema{
 		MarkdownDescription: "A version of a provider that you host in the private registry. Add the downloads for it with `terrakube_registry_provider_implementation`. A provider mirrored from the public registry (`imported = true`) gets its versions from Terrakube, so this resource is for providers you build yourself.",
 		Attributes: map[string]schema.Attribute{
+			"verified":         schema.BoolAttribute{Computed: true, Description: "Whether Terrakube verified the hosted checksums and signature."},
+			"signing_key_id":   schema.StringAttribute{Computed: true, Description: "Signing key used for verification."},
+			"documentation_id": schema.StringAttribute{Computed: true, Description: "Documentation associated with the release."},
 			"id": schema.StringAttribute{
 				Computed:    true,
 				Description: "Version ID",
@@ -208,6 +214,15 @@ func registryProviderVersionAttributes(ctx context.Context, plan, prior *Registr
 func (m *RegistryProviderVersionResourceModel) setFromAPI(version *terrakube.ProviderVersion) {
 	m.ID = types.StringValue(version.ID)
 	m.VersionNumber = types.StringValue(version.VersionNumber)
+	m.Verified = types.BoolPointerValue(version.Verified)
+	m.SigningKeyID = types.StringNull()
+	if version.SigningKey != nil {
+		m.SigningKeyID = types.StringValue(version.SigningKey.ID)
+	}
+	m.DocumentationID = types.StringNull()
+	if version.Documentation != nil {
+		m.DocumentationID = types.StringValue(version.Documentation.ID)
+	}
 
 	elements := []types.String{}
 	if version.Protocols != nil {

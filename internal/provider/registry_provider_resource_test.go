@@ -290,3 +290,13 @@ func TestRegistryProviderResource_ConfigValidator(t *testing.T) {
 		})
 	}
 }
+
+func TestHostedProviderCreateOnly(t *testing.T) {
+	m := RegistryProviderResourceModel{Hosted: types.BoolValue(true), Name: types.StringValue("example")}
+	if a := registryProviderAttributes(&m, nil); a["hosted"] != true {
+		t.Fatal(a)
+	}
+	if a := registryProviderAttributes(&m, &m); len(a) != 0 {
+		t.Fatal(a)
+	}
+}

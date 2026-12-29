@@ -38,6 +38,7 @@ output "aws_is_mirrored" {
 ### Read-Only
 
 - `description` (String) Provider description, null when it has none
+- `hosted` (Boolean) Whether Terrakube hosts the release files (2.35+).
 - `id` (String) Provider ID
 - `imported` (Boolean) Whether the provider is mirrored from the public registry. False on a Terrakube older than 2.30.0.
 - `registry_namespace` (String) Namespace in the public registry of an imported provider, null otherwise

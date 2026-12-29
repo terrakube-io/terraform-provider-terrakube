@@ -232,8 +232,8 @@ func setAnnouncementState(m *AnnouncementResourceModel, item *terrakube.Announce
 	m.Message = types.StringPointerValue(item.Message)
 	m.Severity = types.StringPointerValue(item.Severity)
 	m.ScheduleType = types.StringPointerValue(item.ScheduleType)
-	m.StartsAt = types.StringPointerValue(item.StartsAt)
-	m.EndsAt = types.StringPointerValue(item.EndsAt)
+	m.StartsAt = expiresAtState(m.StartsAt, item.StartsAt)
+	m.EndsAt = expiresAtState(m.EndsAt, item.EndsAt)
 	m.Active = types.BoolPointerValue(item.Active)
 	m.Dismissible = types.BoolPointerValue(item.Dismissible)
 }

@@ -29,6 +29,7 @@ resource "terrakube_registry_provider" "aws" {
 
 # A provider you build and host yourself.
 resource "terrakube_registry_provider" "internal" {
+  hosted          = true # Terrakube 2.35+
   organization_id = data.terrakube_organization.org.id
   name            = "internal"
   description     = "Provider for our internal platform"
@@ -46,6 +47,7 @@ resource "terrakube_registry_provider" "internal" {
 ### Optional
 
 - `description` (String) Provider description
+- `hosted` (Boolean) Store releases in Terrakube 2.35+. Cannot be combined with imported. Changing this forces a new resource.
 - `imported` (Boolean) Mirror the provider from the public registry. Needs `registry_namespace`. Terrakube 2.30.0+.
 - `registry_namespace` (String) Namespace of the provider in the public registry, for example `hashicorp`. Only used when `imported` is true. Terrakube 2.30.0+.
 

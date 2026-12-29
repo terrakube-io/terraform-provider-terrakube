@@ -11,7 +11,7 @@ require (
 	github.com/hashicorp/terraform-plugin-go v0.31.0
 	github.com/hashicorp/terraform-plugin-log v0.11.0
 	github.com/hashicorp/terraform-plugin-testing v1.16.0
-	github.com/terrakube-io/terrakube-go v1.7.1-0.20261229172034-38932cef932c
+	github.com/terrakube-io/terrakube-go v1.7.1-0.20261229174124-7abc76f758f9
 )
 
 require (

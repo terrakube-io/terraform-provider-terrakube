@@ -15,6 +15,7 @@ var (
 )
 
 type RegistryProviderDataSourceModel struct {
+	Hosted            types.Bool   `tfsdk:"hosted"`
 	ID                types.String `tfsdk:"id"`
 	OrganizationId    types.String `tfsdk:"organization_id"`
 	Name              types.String `tfsdk:"name"`
@@ -43,6 +44,7 @@ func (d *RegistryProviderDataSource) Schema(_ context.Context, _ datasource.Sche
 	resp.Schema = schema.Schema{
 		MarkdownDescription: "Looks up a provider in the private registry of a Terrakube organization by name.",
 		Attributes: map[string]schema.Attribute{
+			"hosted": schema.BoolAttribute{Computed: true, Description: "Whether Terrakube hosts the release files (2.35+)."},
 			"id": schema.StringAttribute{
 				Computed:    true,
 				Description: "Provider ID",
@@ -94,6 +96,7 @@ func (d *RegistryProviderDataSource) Read(ctx context.Context, req datasource.Re
 	state.ID = types.StringValue(found.ID)
 	state.Description = types.StringPointerValue(found.Description)
 	state.Imported = types.BoolValue(found.Imported)
+	state.Hosted = types.BoolPointerValue(found.Hosted)
 	// Un-mirroring a provider leaves an empty namespace behind. It reads as null, as in the resource.
 	state.RegistryNamespace = stringFromAPI(types.StringNull(), found.RegistryNamespace)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &state)...)

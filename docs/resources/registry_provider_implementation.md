@@ -80,6 +80,7 @@ resource "terrakube_registry_provider_implementation" "linux_amd64" {
 ### Read-Only
 
 - `id` (String) Implementation ID
+- `size_bytes` (Number) Hosted package size in bytes, when available.
 
 ## Import
 
