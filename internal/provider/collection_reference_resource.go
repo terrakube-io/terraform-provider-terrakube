@@ -3,6 +3,7 @@ package provider
 import (
 	"context"
 	"fmt"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringdefault"
 	"strings"
 
 	"github.com/hashicorp/terraform-plugin-framework/path"
@@ -25,6 +26,8 @@ type CollectionReferenceResource struct {
 }
 
 type CollectionReferenceResourceModel struct {
+	Scope          types.String `tfsdk:"scope"`
+	ProjectID      types.String `tfsdk:"project_id"`
 	ID             types.String `tfsdk:"id"`
 	OrganizationId types.String `tfsdk:"organization_id"`
 	CollectionId   types.String `tfsdk:"collection_id"`
@@ -42,7 +45,7 @@ func (r *CollectionReferenceResource) Metadata(ctx context.Context, req resource
 
 func (r *CollectionReferenceResource) Schema(ctx context.Context, req resource.SchemaRequest, resp *resource.SchemaResponse) {
 	resp.Schema = schema.Schema{
-		MarkdownDescription: "Create collection reference that will be used by this workspace only.",
+		MarkdownDescription: "Apply a collection to a workspace or, with Terrakube 2.35+, a project or organization.",
 
 		Attributes: map[string]schema.Attribute{
 			"id": schema.StringAttribute{
@@ -57,8 +60,9 @@ func (r *CollectionReferenceResource) Schema(ctx context.Context, req resource.S
 				Description:   "Terrakube organization id. Changing this forces a new resource.",
 				PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()},
 			},
-			"workspace_id": schema.StringAttribute{
-				Required:    true,
+			"scope":      schema.StringAttribute{Optional: true, Computed: true, Default: stringdefault.StaticString("WORKSPACE"), PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()}, Description: "WORKSPACE (default), PROJECT or ORGANIZATION. Changing this forces a new resource."},
+			"project_id": schema.StringAttribute{Optional: true, PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()}, Description: "Target for PROJECT scope only. Changing this forces a new resource."},
+			"workspace_id": schema.StringAttribute{Optional: true,
 				Description: "Terrakube workspace id. Only a superuser can change it on an existing reference.",
 			},
 			"collection_id": schema.StringAttribute{
@@ -86,6 +90,9 @@ func (r *CollectionReferenceResource) Create(ctx context.Context, req resource.C
 
 	attributes := patchAttributes{}
 	attributes.createString("description", plan.Description)
+	if scope := plan.Scope.ValueString(); scope != "" && scope != "WORKSPACE" {
+		attributes["scope"] = scope
+	}
 
 	patch := terrakube.Patch{Attributes: attributes, Relationships: collectionReferenceRelationships(plan)}
 	collectionReference, err := r.client.CollectionReferences.CreateFields(ctx, plan.OrganizationId.ValueString(), plan.CollectionId.ValueString(), patch)
@@ -99,11 +106,7 @@ func (r *CollectionReferenceResource) Create(ctx context.Context, req resource.C
 	} else {
 		tflog.Warn(ctx, "Collection reference response missing collection relationship data, keeping planned value")
 	}
-	if collectionReference.Workspace != nil {
-		plan.WorkspaceId = types.StringValue(collectionReference.Workspace.ID)
-	} else {
-		tflog.Warn(ctx, "Collection reference response missing workspace relationship data, keeping planned value")
-	}
+	setReferenceTarget(&plan, collectionReference)
 	plan.Description = types.StringPointerValue(collectionReference.Description)
 	plan.ID = types.StringValue(collectionReference.ID)
 
@@ -133,11 +136,7 @@ func (r *CollectionReferenceResource) Read(ctx context.Context, req resource.Rea
 		return
 	}
 
-	if collectionReference.Workspace != nil {
-		state.WorkspaceId = types.StringValue(collectionReference.Workspace.ID)
-	} else {
-		tflog.Warn(ctx, "Collection reference response missing workspace relationship data, keeping last-known state value", map[string]any{"id": state.ID.ValueString()})
-	}
+	setReferenceTarget(&state, collectionReference)
 	if collectionReference.Collection != nil {
 		state.CollectionId = types.StringValue(collectionReference.Collection.ID)
 	} else {
@@ -180,11 +179,7 @@ func (r *CollectionReferenceResource) Update(ctx context.Context, req resource.U
 
 	plan.ID = types.StringValue(id)
 	plan.Description = types.StringPointerValue(collectionReference.Description)
-	if collectionReference.Workspace != nil {
-		plan.WorkspaceId = types.StringValue(collectionReference.Workspace.ID)
-	} else {
-		tflog.Warn(ctx, "Collection reference response missing workspace relationship data, keeping planned value")
-	}
+	setReferenceTarget(&plan, collectionReference)
 	if collectionReference.Collection != nil {
 		plan.CollectionId = types.StringValue(collectionReference.Collection.ID)
 	} else {
@@ -230,15 +225,61 @@ func (r *CollectionReferenceResource) ImportState(ctx context.Context, req resou
 
 	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("organization_id"), idParts[0])...)
 	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("collection_id"), idParts[1])...)
-	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("workspace_id"), idParts[2])...)
+	switch {
+	case idParts[2] == "ORGANIZATION":
+		resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("scope"), "ORGANIZATION")...)
+	case strings.HasPrefix(idParts[2], "PROJECT:"):
+		resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("scope"), "PROJECT")...)
+		resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("project_id"), strings.TrimPrefix(idParts[2], "PROJECT:"))...)
+	default:
+		resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("workspace_id"), idParts[2])...)
+	}
 	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("id"), idParts[3])...)
 }
 
-// collectionReferenceRelationships links the reference to its workspace and its collection.
-func collectionReferenceRelationships(model CollectionReferenceResourceModel) map[string]terrakube.Relationship {
-	workspaceID, collectionID := model.WorkspaceId.ValueString(), model.CollectionId.ValueString()
-	return map[string]terrakube.Relationship{
-		"workspace":  {Type: "workspace", ID: &workspaceID},
-		"collection": {Type: "collection", ID: &collectionID},
+func setReferenceTarget(m *CollectionReferenceResourceModel, ref *terrakube.CollectionReference) {
+	scope := "WORKSPACE"
+	if ref.Scope != nil {
+		scope = *ref.Scope
+	}
+	m.Scope = types.StringValue(scope)
+	if scope != "WORKSPACE" {
+		m.WorkspaceId = types.StringNull()
+	} else if ref.Workspace != nil {
+		m.WorkspaceId = types.StringValue(ref.Workspace.ID)
+	}
+	if scope != "PROJECT" {
+		m.ProjectID = types.StringNull()
+	} else if ref.Project != nil {
+		m.ProjectID = types.StringValue(ref.Project.ID)
+	}
+}
+
+func collectionReferenceRelationships(m CollectionReferenceResourceModel) map[string]terrakube.Relationship {
+	rel := map[string]terrakube.Relationship{"collection": {Type: "collection", ID: m.CollectionId.ValueStringPointer()}}
+	if !m.WorkspaceId.IsNull() {
+		rel["workspace"] = terrakube.Relationship{Type: "workspace", ID: m.WorkspaceId.ValueStringPointer()}
+	}
+	if !m.ProjectID.IsNull() {
+		rel["project"] = terrakube.Relationship{Type: "project", ID: m.ProjectID.ValueStringPointer()}
+	}
+	return rel
+}
+func (r *CollectionReferenceResource) ValidateConfig(ctx context.Context, q resource.ValidateConfigRequest, s *resource.ValidateConfigResponse) {
+	var m CollectionReferenceResourceModel
+	s.Diagnostics.Append(q.Config.Get(ctx, &m)...)
+	if s.Diagnostics.HasError() || m.Scope.IsUnknown() {
+		return
+	}
+	scope := m.Scope.ValueString()
+	if m.Scope.IsNull() {
+		scope = "WORKSPACE"
+	}
+	if scope != "WORKSPACE" && scope != "PROJECT" && scope != "ORGANIZATION" {
+		s.Diagnostics.AddError("Invalid scope", "Choose WORKSPACE, PROJECT or ORGANIZATION.")
+		return
+	}
+	if !m.ProjectID.IsUnknown() && (scope == "PROJECT") == m.ProjectID.IsNull() || !m.WorkspaceId.IsUnknown() && (scope == "WORKSPACE") == m.WorkspaceId.IsNull() {
+		s.Diagnostics.AddError("Invalid collection target", "WORKSPACE needs only workspace_id, PROJECT needs only project_id and ORGANIZATION takes neither.")
 	}
 }

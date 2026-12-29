@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"github.com/hashicorp/terraform-plugin-framework/types"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -191,5 +192,17 @@ func TestCollectionReferenceResource_SendsRelationships(t *testing.T) {
 	}
 	if result.ID.ValueString() != "ref-1" || result.WorkspaceId.ValueString() != "ws-1" || result.CollectionId.ValueString() != "col-1" {
 		t.Errorf("unexpected state after update: %+v", result)
+	}
+}
+
+func TestCollectionProjectAndOrganizationTargets(t *testing.T) {
+	m := CollectionReferenceResourceModel{CollectionId: types.StringValue("c"), ProjectID: types.StringValue("p")}
+	rel := collectionReferenceRelationships(m)
+	if len(rel) != 2 || *rel["project"].ID != "p" {
+		t.Fatal(rel)
+	}
+	m.ProjectID = types.StringNull()
+	if len(collectionReferenceRelationships(m)) != 1 {
+		t.Fatal("organization scope must not send a target")
 	}
 }

@@ -19,3 +19,11 @@ resource "terrakube_collection_reference" "network" {
   workspace_id    = data.terrakube_workspace.network.id
   description     = "AWS defaults for the network workspace"
 }
+
+# Terrakube 2.35 or later
+resource "terrakube_collection_reference" "project" {
+  organization_id = data.terrakube_organization.org.id
+  collection_id   = data.terrakube_collection.aws_defaults.id
+  scope           = "PROJECT"
+  project_id      = terrakube_project.example.id
+}
