@@ -14,6 +14,11 @@ variable "execution_mode" {
   type = string
 }
 
+variable "folder" {
+  type    = string
+  default = null
+}
+
 resource "terrakube_organization" "test" {
   name           = var.name
   execution_mode = "local"
@@ -35,4 +40,5 @@ resource "terrakube_workspace_cli" "test" {
   execution_mode  = var.execution_mode
   iac_type        = "tofu"
   iac_version     = var.iac_version
+  folder          = var.folder
 }
