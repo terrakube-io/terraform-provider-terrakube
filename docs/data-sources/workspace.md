@@ -31,8 +31,25 @@ data "terrakube_workspace" "network" {
 
 - `allowremoteapply` (Boolean) Whether a VCS workspace allows an apply started from the CLI.
 - `branch` (String) Branch the workspace runs from. CLI workspaces have `remote-content`.
+- `cost_currency` (String) Currency of the monthly estimate. Requires Terrakube 2.35 or later.
+- `cost_updated_at` (String) Time of the latest cost update. Requires Terrakube 2.35 or later.
+- `current_monthly_cost` (Number) Current estimated monthly cost. Requires Terrakube 2.35 or later.
 - `deleted` (Boolean) Whether the workspace is marked as deleted.
 - `description` (String) Description of the workspace.
+- `drift_add` (Number) Additions in the latest drift plan. Requires Terrakube 2.35 or later.
+- `drift_auto_paused` (Boolean) Whether the server paused checks after failures. Requires Terrakube 2.35 or later.
+- `drift_auto_remediate` (Boolean) Allow automatic remediation of detected drift. Requires Terrakube 2.35 or later.
+- `drift_change` (Number) Changes in the latest drift plan. Requires Terrakube 2.35 or later.
+- `drift_consecutive_failures` (Number) Consecutive failed checks. Requires Terrakube 2.35 or later.
+- `drift_cron` (String) Cron expression for custom drift checks. Requires Terrakube 2.35 or later.
+- `drift_destroy` (Number) Destructions in the latest drift plan. Requires Terrakube 2.35 or later.
+- `drift_detection_enabled` (Boolean) Enable scheduled drift checks. Requires Terrakube 2.35 or later.
+- `drift_first_seen` (String) Time when drift was first detected. Requires Terrakube 2.35 or later.
+- `drift_job_id` (Number) Job ID of the latest drift check. Requires Terrakube 2.35 or later.
+- `drift_last_checked` (String) Time of the last drift check. Requires Terrakube 2.35 or later.
+- `drift_schedule_mode` (String) Drift check schedule mode. Requires Terrakube 2.35 or later.
+- `drift_status` (String) Latest drift status. Requires Terrakube 2.35 or later.
+- `drift_timezone` (String) Time zone for drift checks. Requires Terrakube 2.35 or later.
 - `effective_agent_id` (String) Resolved agent ID after inheritance. Requires Terrakube 2.35 or later.
 - `effective_execution_mode` (String) Resolved execution mode after inheritance. Requires Terrakube 2.35 or later.
 - `executionmode` (String) Execution mode of the workspace: `remote` or `local`.
@@ -46,6 +63,8 @@ data "terrakube_workspace" "network" {
 - `module_ssh_key` (String) SSH key ID used to download private Terraform/OpenTofu modules referenced via git-based module sources within this workspace
 - `organization_id` (String) ID of the organization the workspace belongs to.
 - `policy_compliance_status` (String) OPA Policy compliance status: UNKNOWN, COMPLIANT, NON_COMPLIANT, or EXEMPTED
+- `policy_hard_violations` (Number) Hard policy violations. Requires Terrakube 2.35 or later.
+- `policy_soft_violations` (Number) Soft policy violations. Requires Terrakube 2.35 or later.
 - `project_remote_state` (Boolean) Share state with workspaces in this project. Requires Terrakube 2.35 or later.
 - `require_approve_to_apply` (Boolean) Require approval permission to start an apply without a preceding approval step (Terrakube 2.34.0+)
 - `restrict_apply_to_configured_branch` (Boolean) Restrict infrastructure-changing runs to the configured workspace branch (Terrakube 2.34.0+)

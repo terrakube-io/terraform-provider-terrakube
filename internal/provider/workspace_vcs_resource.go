@@ -32,33 +32,52 @@ type WorkspaceVcsResource struct {
 }
 
 type WorkspaceVcsResourceModel struct {
-	InheritExecutionMode            types.Bool   `tfsdk:"inherit_execution_mode"`
-	InheritAgent                    types.Bool   `tfsdk:"inherit_agent"`
-	ProjectRemoteState              types.Bool   `tfsdk:"project_remote_state"`
-	EffectiveExecutionMode          types.String `tfsdk:"effective_execution_mode"`
-	EffectiveAgentID                types.String `tfsdk:"effective_agent_id"`
-	RestrictApplyToConfiguredBranch types.Bool   `tfsdk:"restrict_apply_to_configured_branch"`
-	RequireApproveToApply           types.Bool   `tfsdk:"require_approve_to_apply"`
-	ID                              types.String `tfsdk:"id"`
-	Name                            types.String `tfsdk:"name"`
-	OrganizationId                  types.String `tfsdk:"organization_id"`
-	Description                     types.String `tfsdk:"description"`
-	IaCType                         types.String `tfsdk:"iac_type"`
-	TemplateId                      types.String `tfsdk:"template_id"`
-	IaCVersion                      types.String `tfsdk:"iac_version"`
-	Repository                      types.String `tfsdk:"repository"`
-	Branch                          types.String `tfsdk:"branch"`
-	Folder                          types.String `tfsdk:"folder"`
-	ExecutionMode                   types.String `tfsdk:"execution_mode"`
-	AgentId                         types.String `tfsdk:"agent_id"`
-	VcsId                           types.String `tfsdk:"vcs_id"`
-	SshId                           types.String `tfsdk:"ssh_id"`
-	AllowRemoteApply                types.Bool   `tfsdk:"allow_remote_apply"`
-	ProjectId                       types.String `tfsdk:"project_id"`
-	ModuleSshKey                    types.String `tfsdk:"module_ssh_key"`
-	PolicyComplianceStatus          types.String `tfsdk:"policy_compliance_status"`
-	GlobalRemoteState               types.Bool   `tfsdk:"global_remote_state"`
-	SharedIDs                       types.Set    `tfsdk:"shared_ids"`
+	DriftDetectionEnabled           types.Bool    `tfsdk:"drift_detection_enabled"`
+	DriftScheduleMode               types.String  `tfsdk:"drift_schedule_mode"`
+	DriftCron                       types.String  `tfsdk:"drift_cron"`
+	DriftTimezone                   types.String  `tfsdk:"drift_timezone"`
+	DriftAutoRemediate              types.Bool    `tfsdk:"drift_auto_remediate"`
+	DriftStatus                     types.String  `tfsdk:"drift_status"`
+	DriftFirstSeen                  types.String  `tfsdk:"drift_first_seen"`
+	DriftLastChecked                types.String  `tfsdk:"drift_last_checked"`
+	DriftJobID                      types.Int64   `tfsdk:"drift_job_id"`
+	DriftConsecutiveFailures        types.Int64   `tfsdk:"drift_consecutive_failures"`
+	DriftAutoPaused                 types.Bool    `tfsdk:"drift_auto_paused"`
+	DriftAdd                        types.Int64   `tfsdk:"drift_add"`
+	DriftChange                     types.Int64   `tfsdk:"drift_change"`
+	DriftDestroy                    types.Int64   `tfsdk:"drift_destroy"`
+	PolicyHardViolations            types.Int64   `tfsdk:"policy_hard_violations"`
+	PolicySoftViolations            types.Int64   `tfsdk:"policy_soft_violations"`
+	CurrentMonthlyCost              types.Float64 `tfsdk:"current_monthly_cost"`
+	CostCurrency                    types.String  `tfsdk:"cost_currency"`
+	CostUpdatedAt                   types.String  `tfsdk:"cost_updated_at"`
+	InheritExecutionMode            types.Bool    `tfsdk:"inherit_execution_mode"`
+	InheritAgent                    types.Bool    `tfsdk:"inherit_agent"`
+	ProjectRemoteState              types.Bool    `tfsdk:"project_remote_state"`
+	EffectiveExecutionMode          types.String  `tfsdk:"effective_execution_mode"`
+	EffectiveAgentID                types.String  `tfsdk:"effective_agent_id"`
+	RestrictApplyToConfiguredBranch types.Bool    `tfsdk:"restrict_apply_to_configured_branch"`
+	RequireApproveToApply           types.Bool    `tfsdk:"require_approve_to_apply"`
+	ID                              types.String  `tfsdk:"id"`
+	Name                            types.String  `tfsdk:"name"`
+	OrganizationId                  types.String  `tfsdk:"organization_id"`
+	Description                     types.String  `tfsdk:"description"`
+	IaCType                         types.String  `tfsdk:"iac_type"`
+	TemplateId                      types.String  `tfsdk:"template_id"`
+	IaCVersion                      types.String  `tfsdk:"iac_version"`
+	Repository                      types.String  `tfsdk:"repository"`
+	Branch                          types.String  `tfsdk:"branch"`
+	Folder                          types.String  `tfsdk:"folder"`
+	ExecutionMode                   types.String  `tfsdk:"execution_mode"`
+	AgentId                         types.String  `tfsdk:"agent_id"`
+	VcsId                           types.String  `tfsdk:"vcs_id"`
+	SshId                           types.String  `tfsdk:"ssh_id"`
+	AllowRemoteApply                types.Bool    `tfsdk:"allow_remote_apply"`
+	ProjectId                       types.String  `tfsdk:"project_id"`
+	ModuleSshKey                    types.String  `tfsdk:"module_ssh_key"`
+	PolicyComplianceStatus          types.String  `tfsdk:"policy_compliance_status"`
+	GlobalRemoteState               types.Bool    `tfsdk:"global_remote_state"`
+	SharedIDs                       types.Set     `tfsdk:"shared_ids"`
 }
 
 func NewWorkspaceVcsResource() resource.Resource {
@@ -76,6 +95,26 @@ func (r *WorkspaceVcsResource) Schema(ctx context.Context, req resource.SchemaRe
 			"with cloud provider API use CLI workspace instead.",
 
 		Attributes: map[string]schema.Attribute{
+			"drift_detection_enabled":    schema.BoolAttribute{Optional: true, Computed: true, Description: "Enable scheduled drift checks. Requires Terrakube 2.35 or later."},
+			"drift_schedule_mode":        schema.StringAttribute{Optional: true, Computed: true, Description: "Drift check schedule mode. Requires Terrakube 2.35 or later."},
+			"drift_cron":                 schema.StringAttribute{Optional: true, Description: "Cron expression for custom drift checks. Requires Terrakube 2.35 or later."},
+			"drift_timezone":             schema.StringAttribute{Optional: true, Computed: true, Description: "Time zone for drift checks. Requires Terrakube 2.35 or later."},
+			"drift_auto_remediate":       schema.BoolAttribute{Optional: true, Computed: true, Description: "Allow automatic remediation of detected drift. Requires Terrakube 2.35 or later."},
+			"drift_status":               schema.StringAttribute{Computed: true, Description: "Latest drift status. Requires Terrakube 2.35 or later."},
+			"drift_first_seen":           schema.StringAttribute{Computed: true, Description: "Time when drift was first detected. Requires Terrakube 2.35 or later."},
+			"drift_last_checked":         schema.StringAttribute{Computed: true, Description: "Time of the last drift check. Requires Terrakube 2.35 or later."},
+			"drift_job_id":               schema.Int64Attribute{Computed: true, Description: "Job ID of the latest drift check. Requires Terrakube 2.35 or later."},
+			"drift_consecutive_failures": schema.Int64Attribute{Computed: true, Description: "Consecutive failed checks. Requires Terrakube 2.35 or later."},
+			"drift_auto_paused":          schema.BoolAttribute{Computed: true, Description: "Whether the server paused checks after failures. Requires Terrakube 2.35 or later."},
+			"drift_add":                  schema.Int64Attribute{Computed: true, Description: "Additions in the latest drift plan. Requires Terrakube 2.35 or later."},
+			"drift_change":               schema.Int64Attribute{Computed: true, Description: "Changes in the latest drift plan. Requires Terrakube 2.35 or later."},
+			"drift_destroy":              schema.Int64Attribute{Computed: true, Description: "Destructions in the latest drift plan. Requires Terrakube 2.35 or later."},
+			"policy_hard_violations":     schema.Int64Attribute{Computed: true, Description: "Hard policy violations. Requires Terrakube 2.35 or later."},
+			"policy_soft_violations":     schema.Int64Attribute{Computed: true, Description: "Soft policy violations. Requires Terrakube 2.35 or later."},
+			"current_monthly_cost":       schema.Float64Attribute{Computed: true, Description: "Current estimated monthly cost. Requires Terrakube 2.35 or later."},
+			"cost_currency":              schema.StringAttribute{Computed: true, Description: "Currency of the monthly estimate. Requires Terrakube 2.35 or later."},
+			"cost_updated_at":            schema.StringAttribute{Computed: true, Description: "Time of the latest cost update. Requires Terrakube 2.35 or later."},
+
 			"inherit_execution_mode":   schema.BoolAttribute{Optional: true, Computed: true, Description: "Use the execution mode inherited from the project or organization. Requires Terrakube 2.35 or later."},
 			"inherit_agent":            schema.BoolAttribute{Optional: true, Computed: true, Description: "Use the agent inherited from the project or organization. Requires Terrakube 2.35 or later."},
 			"project_remote_state":     schema.BoolAttribute{Optional: true, Computed: true, Description: "Share state with workspaces in this project. Requires Terrakube 2.35 or later."},
@@ -228,6 +267,11 @@ func (r *WorkspaceVcsResource) Create(ctx context.Context, req resource.CreateRe
 	attributes.createBool("inheritExecutionMode", plan.InheritExecutionMode)
 	attributes.createBool("inheritAgent", plan.InheritAgent)
 	attributes.createBool("projectRemoteState", plan.ProjectRemoteState)
+	attributes.createBool("driftDetectionEnabled", plan.DriftDetectionEnabled)
+	attributes.createString("driftScheduleMode", plan.DriftScheduleMode)
+	attributes.createString("driftCron", plan.DriftCron)
+	attributes.createString("driftTimezone", plan.DriftTimezone)
+	attributes.createBool("driftAutoRemediate", plan.DriftAutoRemediate)
 	attributes.createString("description", plan.Description)
 	attributes.createString("source", plan.Repository)
 	attributes.createString("branch", plan.Branch)
@@ -322,6 +366,11 @@ func (r *WorkspaceVcsResource) Update(ctx context.Context, req resource.UpdateRe
 	attributes.updateBool("inheritExecutionMode", plan.InheritExecutionMode, state.InheritExecutionMode)
 	attributes.updateBool("inheritAgent", plan.InheritAgent, state.InheritAgent)
 	attributes.updateBool("projectRemoteState", plan.ProjectRemoteState, state.ProjectRemoteState)
+	attributes.updateBool("driftDetectionEnabled", plan.DriftDetectionEnabled, state.DriftDetectionEnabled)
+	attributes.updateString("driftScheduleMode", plan.DriftScheduleMode, state.DriftScheduleMode)
+	attributes.updateString("driftCron", plan.DriftCron, state.DriftCron)
+	attributes.updateString("driftTimezone", plan.DriftTimezone, state.DriftTimezone)
+	attributes.updateBool("driftAutoRemediate", plan.DriftAutoRemediate, state.DriftAutoRemediate)
 	attributes.updateString("description", plan.Description, state.Description)
 	attributes.updateString("source", plan.Repository, state.Repository)
 	attributes.updateString("branch", plan.Branch, state.Branch)
@@ -441,6 +490,25 @@ func (r *WorkspaceVcsResource) ImportState(ctx context.Context, req resource.Imp
 func setWorkspaceVcsState(model *WorkspaceVcsResourceModel, workspace *terrakube.Workspace) {
 	model.Name = types.StringValue(workspace.Name)
 	model.Description = types.StringPointerValue(workspace.Description)
+	model.DriftDetectionEnabled = types.BoolPointerValue(workspace.DriftDetectionEnabled)
+	model.DriftScheduleMode = types.StringPointerValue(workspace.DriftScheduleMode)
+	model.DriftCron = types.StringPointerValue(workspace.DriftCron)
+	model.DriftTimezone = types.StringPointerValue(workspace.DriftTimezone)
+	model.DriftAutoRemediate = types.BoolPointerValue(workspace.DriftAutoRemediate)
+	model.DriftStatus = types.StringPointerValue(workspace.DriftStatus)
+	model.DriftFirstSeen = types.StringPointerValue(workspace.DriftFirstSeen)
+	model.DriftLastChecked = types.StringPointerValue(workspace.DriftLastChecked)
+	model.DriftJobID = optionalCount(workspace.DriftJobID)
+	model.DriftConsecutiveFailures = optionalCount(workspace.DriftConsecutiveFailures)
+	model.DriftAutoPaused = types.BoolPointerValue(workspace.DriftAutoPaused)
+	model.DriftAdd = optionalCount(workspace.DriftAdd)
+	model.DriftChange = optionalCount(workspace.DriftChange)
+	model.DriftDestroy = optionalCount(workspace.DriftDestroy)
+	model.PolicyHardViolations = optionalCount(workspace.PolicyHardViolations)
+	model.PolicySoftViolations = optionalCount(workspace.PolicySoftViolations)
+	model.CurrentMonthlyCost = types.Float64PointerValue(workspace.CurrentMonthlyCost)
+	model.CostCurrency = types.StringPointerValue(workspace.CostCurrency)
+	model.CostUpdatedAt = types.StringPointerValue(workspace.CostUpdatedAt)
 	model.InheritExecutionMode = types.BoolPointerValue(workspace.InheritExecutionMode)
 	model.InheritAgent = types.BoolPointerValue(workspace.InheritAgent)
 	model.ProjectRemoteState = types.BoolPointerValue(workspace.ProjectRemoteState)
