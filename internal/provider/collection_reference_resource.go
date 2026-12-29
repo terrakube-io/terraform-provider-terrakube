@@ -20,6 +20,7 @@ import (
 var _ resource.Resource = &CollectionReferenceResource{}
 var _ resource.ResourceWithImportState = &CollectionReferenceResource{}
 var _ resource.ResourceWithIdentity = &CollectionReferenceResource{}
+var _ resource.ResourceWithUpgradeState = &CollectionReferenceResource{}
 
 type CollectionReferenceResource struct {
 	client *terrakube.Client
@@ -45,6 +46,7 @@ func (r *CollectionReferenceResource) Metadata(ctx context.Context, req resource
 
 func (r *CollectionReferenceResource) Schema(ctx context.Context, req resource.SchemaRequest, resp *resource.SchemaResponse) {
 	resp.Schema = schema.Schema{
+		Version:             1,
 		MarkdownDescription: "Apply a collection to a workspace or, with Terrakube 2.35+, a project or organization.",
 
 		Attributes: map[string]schema.Attribute{
@@ -72,6 +74,36 @@ func (r *CollectionReferenceResource) Schema(ctx context.Context, req resource.S
 			"description": schema.StringAttribute{
 				Optional:    true,
 				Description: "Variable description",
+			},
+		},
+	}
+}
+
+// Version 0 references always targeted one workspace. Populate scope without a
+// server read so a plan with -refresh=false cannot replace a legacy reference.
+func (r *CollectionReferenceResource) UpgradeState(context.Context) map[int64]resource.StateUpgrader {
+	return map[int64]resource.StateUpgrader{
+		0: {
+			PriorSchema: &schema.Schema{Attributes: map[string]schema.Attribute{
+				"id":              schema.StringAttribute{Computed: true},
+				"organization_id": schema.StringAttribute{Required: true},
+				"collection_id":   schema.StringAttribute{Required: true},
+				"workspace_id":    schema.StringAttribute{Required: true},
+				"description":     schema.StringAttribute{Optional: true},
+			}},
+			StateUpgrader: func(ctx context.Context, req resource.UpgradeStateRequest, resp *resource.UpgradeStateResponse) {
+				model := CollectionReferenceResourceModel{
+					Scope:     types.StringValue("WORKSPACE"),
+					ProjectID: types.StringNull(),
+				}
+				resp.Diagnostics.Append(req.State.GetAttribute(ctx, path.Root("id"), &model.ID)...)
+				resp.Diagnostics.Append(req.State.GetAttribute(ctx, path.Root("organization_id"), &model.OrganizationId)...)
+				resp.Diagnostics.Append(req.State.GetAttribute(ctx, path.Root("collection_id"), &model.CollectionId)...)
+				resp.Diagnostics.Append(req.State.GetAttribute(ctx, path.Root("workspace_id"), &model.WorkspaceId)...)
+				resp.Diagnostics.Append(req.State.GetAttribute(ctx, path.Root("description"), &model.Description)...)
+				if !resp.Diagnostics.HasError() {
+					resp.Diagnostics.Append(resp.State.Set(ctx, &model)...)
+				}
 			},
 		},
 	}
