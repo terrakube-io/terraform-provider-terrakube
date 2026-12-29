@@ -17,16 +17,16 @@ func TestProjectResource(t *testing.T) {
 			return &ProjectResource{client: newTestClient(c, endpoint)}
 		},
 		create: map[string]tftypes.Value{
-			"name":        str("platform"),
+			"name": str("platform"), "owner_team": str("ops"),
 			"description": str("Platform workspaces"),
 		},
-		wantSent:      map[string]any{"name": "platform", "description": "Platform workspaces"},
-		wantCreated:   map[string]string{"name": "platform", "description": "Platform workspaces"},
+		wantSent:      map[string]any{"name": "platform", "ownerTeam": "ops", "description": "Platform workspaces"},
+		wantCreated:   map[string]string{"name": "platform", "owner_team": "ops", "description": "Platform workspaces"},
 		drift:         map[string]any{"description": "changed outside Terraform"},
-		wantDrifted:   map[string]string{"name": "platform", "description": "changed outside Terraform"},
+		wantDrifted:   map[string]string{"name": "platform", "owner_team": "ops", "description": "changed outside Terraform"},
 		update:        map[string]tftypes.Value{"description": str("Shared platform workspaces")},
-		wantSentPatch: map[string]any{"name": "platform", "description": "Shared platform workspaces"},
-		wantUpdated:   map[string]string{"name": "platform", "description": "Shared platform workspaces"},
+		wantSentPatch: map[string]any{"name": "platform", "ownerTeam": "ops", "description": "Shared platform workspaces"},
+		wantUpdated:   map[string]string{"name": "platform", "owner_team": "ops", "description": "Shared platform workspaces"},
 
 		deleteMissingIsOK: true,
 	})

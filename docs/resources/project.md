@@ -18,9 +18,11 @@ data "terrakube_organization" "org" {
 }
 
 resource "terrakube_project" "payments" {
-  name            = "payments"
-  organization_id = data.terrakube_organization.org.id
-  description     = "Workspaces of the payments service"
+  name                   = "payments"
+  organization_id        = data.terrakube_organization.org.id
+  description            = "Workspaces of the payments service"
+  default_execution_mode = "remote"
+  inherit_agent          = true
 }
 ```
 
@@ -34,7 +36,13 @@ resource "terrakube_project" "payments" {
 
 ### Optional
 
+- `default_execution_mode` (String) Project execution mode, remote or local. Requires Terrakube 2.35 or later.
+- `default_template` (String) Default template ID for new workspaces. Requires Terrakube 2.35 or later.
+- `default_terraform_version` (String) Default Terraform version for new workspaces. Requires Terrakube 2.35 or later.
 - `description` (String) Project description
+- `inherit_agent` (Boolean) Inherit the default agent from the organization. Requires Terrakube 2.35 or later.
+- `landing_tab` (String) Landing tab for the project. Requires Terrakube 2.35 or later.
+- `owner_team` (String) Team responsible for this project. Requires Terrakube 2.35 or later.
 
 ### Read-Only
 

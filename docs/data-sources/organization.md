@@ -35,3 +35,6 @@ output "organization_id" {
 - `execution_mode` (String) Default execution mode for the organization's workspaces: `remote` or `local`.
 - `icon` (String) Icon of the organization, in the format `name:color`.
 - `id` (String) ID of the organization.
+- `managed_in_code_mode` (String) Use warn or readonly for changes outside the repository. Requires Terrakube 2.35 or later.
+- `managed_in_code_repository` (String) HTTP or HTTPS repository that manages this organization. Requires Terrakube 2.35 or later.
+- `project_landing_tab` (String) Default landing tab for projects. Requires Terrakube 2.35 or later.

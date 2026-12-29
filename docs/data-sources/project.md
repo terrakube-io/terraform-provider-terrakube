@@ -29,5 +29,11 @@ data "terrakube_project" "payments" {
 
 ### Read-Only
 
+- `default_execution_mode` (String) Project execution mode, remote or local. Requires Terrakube 2.35 or later.
+- `default_template` (String) Default template ID for new workspaces. Requires Terrakube 2.35 or later.
+- `default_terraform_version` (String) Default Terraform version for new workspaces. Requires Terrakube 2.35 or later.
 - `description` (String) Description of the project.
 - `id` (String) ID of the project.
+- `inherit_agent` (Boolean) Inherit the default agent from the organization. Requires Terrakube 2.35 or later.
+- `landing_tab` (String) Landing tab for the project. Requires Terrakube 2.35 or later.
+- `owner_team` (String) Team responsible for this project. Requires Terrakube 2.35 or later.

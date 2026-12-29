@@ -24,11 +24,14 @@ type OrganizationResource struct {
 }
 
 type OrganizationResourceModel struct {
-	ID            types.String `tfsdk:"id"`
-	Name          types.String `tfsdk:"name"`
-	Description   types.String `tfsdk:"description"`
-	ExecutionMode types.String `tfsdk:"execution_mode"`
-	Icon          types.String `tfsdk:"icon"`
+	ManagedInCodeRepository types.String `tfsdk:"managed_in_code_repository"`
+	ManagedInCodeMode       types.String `tfsdk:"managed_in_code_mode"`
+	ProjectLandingTab       types.String `tfsdk:"project_landing_tab"`
+	ID                      types.String `tfsdk:"id"`
+	Name                    types.String `tfsdk:"name"`
+	Description             types.String `tfsdk:"description"`
+	ExecutionMode           types.String `tfsdk:"execution_mode"`
+	Icon                    types.String `tfsdk:"icon"`
 }
 
 func NewOrganizationResource() resource.Resource {
@@ -44,6 +47,10 @@ func (r *OrganizationResource) Schema(ctx context.Context, req resource.SchemaRe
 		MarkdownDescription: "Creates an Organization on Terrakube instance.",
 
 		Attributes: map[string]schema.Attribute{
+			"managed_in_code_repository": schema.StringAttribute{Optional: true, Description: "HTTP or HTTPS repository that manages this organization. Requires Terrakube 2.35 or later."},
+			"managed_in_code_mode":       schema.StringAttribute{Optional: true, Description: "Use warn or readonly for changes outside the repository. Requires Terrakube 2.35 or later."},
+			"project_landing_tab":        schema.StringAttribute{Optional: true, Description: "Default landing tab for projects. Requires Terrakube 2.35 or later."},
+
 			"id": schema.StringAttribute{
 				Computed:    true,
 				Description: "Organization Id",
@@ -84,6 +91,9 @@ func (r *OrganizationResource) Create(ctx context.Context, req resource.CreateRe
 
 	attributes := patchAttributes{}
 	attributes.createString("name", plan.Name)
+	attributes.createString("managedInCodeRepository", plan.ManagedInCodeRepository)
+	attributes.createString("managedInCodeMode", plan.ManagedInCodeMode)
+	attributes.createString("projectLandingTab", plan.ProjectLandingTab)
 	attributes.createString("description", plan.Description)
 	attributes.createString("executionMode", plan.ExecutionMode)
 	attributes.createString("icon", plan.Icon)
@@ -141,6 +151,9 @@ func (r *OrganizationResource) Update(ctx context.Context, req resource.UpdateRe
 
 	attributes := patchAttributes{}
 	attributes.updateString("name", plan.Name, state.Name)
+	attributes.updateString("managedInCodeRepository", plan.ManagedInCodeRepository, state.ManagedInCodeRepository)
+	attributes.updateString("managedInCodeMode", plan.ManagedInCodeMode, state.ManagedInCodeMode)
+	attributes.updateString("projectLandingTab", plan.ProjectLandingTab, state.ProjectLandingTab)
 	attributes.updateString("description", plan.Description, state.Description)
 	attributes.updateString("executionMode", plan.ExecutionMode, state.ExecutionMode)
 	attributes.updateString("icon", plan.Icon, state.Icon)
@@ -213,6 +226,9 @@ func (r *OrganizationResource) ImportState(ctx context.Context, req resource.Imp
 func setOrganizationState(model *OrganizationResourceModel, organization *terrakube.Organization) {
 	model.Name = types.StringValue(organization.Name)
 	model.Description = types.StringPointerValue(organization.Description)
+	model.ManagedInCodeRepository = types.StringPointerValue(organization.ManagedInCodeRepository)
+	model.ManagedInCodeMode = types.StringPointerValue(organization.ManagedInCodeMode)
+	model.ProjectLandingTab = types.StringPointerValue(organization.ProjectLandingTab)
 	model.ExecutionMode = types.StringValue(organization.ExecutionMode)
 	model.Icon = types.StringPointerValue(organization.Icon)
 }
