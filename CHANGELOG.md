@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.36.0](https://github.com/terrakube-io/terraform-provider-terrakube/compare/v0.35.1...v0.36.0) (2026-12-29)
+
+
+### Features
+
+* **provider:** authentication with identity token from a named env var ([#338](https://github.com/terrakube-io/terraform-provider-terrakube/issues/338)) ([ce19ac1](https://github.com/terrakube-io/terraform-provider-terrakube/commit/ce19ac119fed7b153aea08cc92d042db870beccd))
+* **workspace_cli:** add folder attribute ([#336](https://github.com/terrakube-io/terraform-provider-terrakube/issues/336)) ([935adf2](https://github.com/terrakube-io/terraform-provider-terrakube/commit/935adf2b097c7f9ec74450f1321081ade4450d76))
+
+
+### Bug Fixes
+
+* **deps:** bump golang.org/x/net and Go to fix govulncheck findings ([#340](https://github.com/terrakube-io/terraform-provider-terrakube/issues/340)) ([f0a9684](https://github.com/terrakube-io/terraform-provider-terrakube/commit/f0a9684884b3f5889bf56713b142012b71b3bfad))
+* **webhook_v2:** set remote_hook_id on create, and add acceptance tests for webhooks ([#326](https://github.com/terrakube-io/terraform-provider-terrakube/issues/326)) ([3a2787d](https://github.com/terrakube-io/terraform-provider-terrakube/commit/3a2787d031f501f4522e1909a589e6b04e2033c5))
+
 ## [0.35.1](https://github.com/terrakube-io/terraform-provider-terrakube/compare/v0.35.0...v0.35.1) (2026-12-05)
 
 
