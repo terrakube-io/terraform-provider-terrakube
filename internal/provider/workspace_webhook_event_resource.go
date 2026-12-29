@@ -230,6 +230,15 @@ func (r *WorkspaceWebhookEventResource) Create(ctx context.Context, req resource
 	id, _ := result.Results[0].Data["id"].(string)
 	plan.ID = types.StringValue(id)
 	plan.Priority = types.Int64Value(plan.Priority.ValueInt64()) // the priority sent: 0 when the plan had none
+	// Atomic creation can return only an ID. Read the server default when the plan left it unknown.
+	if plan.PRApplyRequirement.IsUnknown() {
+		created, readErr := r.client.WebhookEvents.GetByID(ctx, id)
+		if readErr != nil {
+			reportClientError(&resp.Diagnostics, "reading PR approval requirement", readErr)
+			return
+		}
+		plan.PRApplyRequirement = types.StringPointerValue(created.PRApplyRequirement)
+	}
 
 	tflog.Info(ctx, "Workspace Webhook Event Resource Created", map[string]any{"success": true})
 
