@@ -57,7 +57,10 @@ resource "terrakube_registry_provider_version" "old" {
 
 ### Read-Only
 
+- `documentation_id` (String) Documentation associated with the release.
 - `id` (String) Version ID
+- `signing_key_id` (String) Signing key used for verification.
+- `verified` (Boolean) Whether Terrakube verified the hosted checksums and signature.
 
 ## Import
 

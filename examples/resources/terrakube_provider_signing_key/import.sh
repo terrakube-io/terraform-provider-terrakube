@@ -1,0 +1,1 @@
+terraform import terrakube_provider_signing_key.example organization_id,id

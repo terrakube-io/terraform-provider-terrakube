@@ -78,7 +78,11 @@ resource "terrakube_module" "vpc_private_ssh" {
 ### Read-Only
 
 - `id` (String) Module Id
+- `last_refresh` (String) Last refresh time. Requires Terrakube 2.35 or later.
+- `last_refresh_error` (String) Error from the latest refresh. Requires Terrakube 2.35 or later.
+- `last_tag_detected_at` (String) Last time a new tag was detected. Requires Terrakube 2.35 or later.
 - `latest_version` (String) Newest version Terrakube has found among the repository's tags. It is null until Terrakube has listed the tags, and `Version pending` while no tag is a semantic version (after `tag_prefix`). It changes when a new tag is detected.
+- `next_refresh` (String) Next scheduled refresh. Requires Terrakube 2.35 or later.
 - `registry_path` (String) Path of the module in the private registry, `<organization>/<name>/<provider>`. A configuration that uses the module sets its source to the registry host followed by this path.
 
 ## Import

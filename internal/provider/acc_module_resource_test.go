@@ -72,6 +72,8 @@ func TestAccModuleResource(t *testing.T) {
 					return rs.Primary.Attributes["organization_id"] + "," + rs.Primary.ID, nil
 				},
 				ImportStateVerify: true,
+				// The server refreshes the remote repository asynchronously between apply and import.
+				ImportStateVerifyIgnore: []string{"last_refresh", "next_refresh", "last_refresh_error", "last_tag_detected_at"},
 			},
 		},
 	})

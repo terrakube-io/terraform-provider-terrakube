@@ -25,18 +25,22 @@ type ModuleResource struct {
 }
 
 type ModuleResourceModel struct {
-	ID             types.String `tfsdk:"id"`
-	Name           types.String `tfsdk:"name"`
-	OrganizationId types.String `tfsdk:"organization_id"`
-	Description    types.String `tfsdk:"description"`
-	ProviderName   types.String `tfsdk:"provider_name"`
-	Source         types.String `tfsdk:"source"`
-	VcsId          types.String `tfsdk:"vcs_id"`
-	SshId          types.String `tfsdk:"ssh_id"`
-	TagPrefix      types.String `tfsdk:"tag_prefix"`
-	Folder         types.String `tfsdk:"folder"`
-	RegistryPath   types.String `tfsdk:"registry_path"`
-	LatestVersion  types.String `tfsdk:"latest_version"`
+	NextRefresh       types.String `tfsdk:"next_refresh"`
+	LastRefresh       types.String `tfsdk:"last_refresh"`
+	LastTagDetectedAt types.String `tfsdk:"last_tag_detected_at"`
+	LastRefreshError  types.String `tfsdk:"last_refresh_error"`
+	ID                types.String `tfsdk:"id"`
+	Name              types.String `tfsdk:"name"`
+	OrganizationId    types.String `tfsdk:"organization_id"`
+	Description       types.String `tfsdk:"description"`
+	ProviderName      types.String `tfsdk:"provider_name"`
+	Source            types.String `tfsdk:"source"`
+	VcsId             types.String `tfsdk:"vcs_id"`
+	SshId             types.String `tfsdk:"ssh_id"`
+	TagPrefix         types.String `tfsdk:"tag_prefix"`
+	Folder            types.String `tfsdk:"folder"`
+	RegistryPath      types.String `tfsdk:"registry_path"`
+	LatestVersion     types.String `tfsdk:"latest_version"`
 }
 
 func NewModuleResource() resource.Resource {
@@ -53,6 +57,11 @@ func (r *ModuleResource) Schema(ctx context.Context, req resource.SchemaRequest,
 			"This resource allows you to create, read, update, and delete modules within a specified organization.",
 
 		Attributes: map[string]schema.Attribute{
+			"next_refresh":         schema.StringAttribute{Computed: true, Description: "Next scheduled refresh. Requires Terrakube 2.35 or later."},
+			"last_refresh":         schema.StringAttribute{Computed: true, Description: "Last refresh time. Requires Terrakube 2.35 or later."},
+			"last_tag_detected_at": schema.StringAttribute{Computed: true, Description: "Last time a new tag was detected. Requires Terrakube 2.35 or later."},
+			"last_refresh_error":   schema.StringAttribute{Computed: true, Description: "Error from the latest refresh. Requires Terrakube 2.35 or later."},
+
 			"id": schema.StringAttribute{
 				Computed:    true,
 				Description: "Module Id",
@@ -140,6 +149,10 @@ func (r *ModuleResource) Create(ctx context.Context, req resource.CreateRequest,
 	plan.ID = types.StringValue(module.ID)
 	plan.Name = types.StringValue(module.Name)
 	plan.Description = types.StringValue(module.Description)
+	plan.NextRefresh = expiresAtState(plan.NextRefresh, module.NextRefresh)
+	plan.LastRefresh = expiresAtState(plan.LastRefresh, module.LastRefresh)
+	plan.LastTagDetectedAt = expiresAtState(plan.LastTagDetectedAt, module.LastTagDetectedAt)
+	plan.LastRefreshError = types.StringPointerValue(module.LastRefreshError)
 	plan.ProviderName = types.StringValue(module.Provider)
 	plan.Source = types.StringValue(module.Source)
 
@@ -180,6 +193,10 @@ func (r *ModuleResource) Read(ctx context.Context, req resource.ReadRequest, res
 
 	state.Name = types.StringValue(module.Name)
 	state.Description = types.StringValue(module.Description)
+	state.NextRefresh = expiresAtState(state.NextRefresh, module.NextRefresh)
+	state.LastRefresh = expiresAtState(state.LastRefresh, module.LastRefresh)
+	state.LastTagDetectedAt = expiresAtState(state.LastTagDetectedAt, module.LastTagDetectedAt)
+	state.LastRefreshError = types.StringPointerValue(module.LastRefreshError)
 	state.ProviderName = types.StringValue(module.Provider)
 	state.Source = types.StringValue(module.Source)
 
@@ -240,6 +257,10 @@ func (r *ModuleResource) Update(ctx context.Context, req resource.UpdateRequest,
 	plan.ID = types.StringValue(id)
 	plan.Name = types.StringValue(module.Name)
 	plan.Description = types.StringValue(module.Description)
+	plan.NextRefresh = expiresAtState(plan.NextRefresh, module.NextRefresh)
+	plan.LastRefresh = expiresAtState(plan.LastRefresh, module.LastRefresh)
+	plan.LastTagDetectedAt = expiresAtState(plan.LastTagDetectedAt, module.LastTagDetectedAt)
+	plan.LastRefreshError = types.StringPointerValue(module.LastRefreshError)
 	plan.ProviderName = types.StringValue(module.Provider)
 	plan.Source = types.StringValue(module.Source)
 	plan.TagPrefix = types.StringPointerValue(module.TagPrefix)

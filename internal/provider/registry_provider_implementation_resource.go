@@ -27,6 +27,7 @@ type RegistryProviderImplementationResource struct {
 }
 
 type RegistryProviderImplementationResourceModel struct {
+	SizeBytes           types.Int64  `tfsdk:"size_bytes"`
 	ID                  types.String `tfsdk:"id"`
 	OrganizationId      types.String `tfsdk:"organization_id"`
 	ProviderId          types.String `tfsdk:"provider_id"`
@@ -65,6 +66,7 @@ func (r *RegistryProviderImplementationResource) Schema(_ context.Context, _ res
 	resp.Schema = schema.Schema{
 		MarkdownDescription: "The download of a version of a provider you host in the private registry, for one operating system and architecture. Terraform and OpenTofu are pointed at `download_url` and check the file against `shasum`.",
 		Attributes: map[string]schema.Attribute{
+			"size_bytes": schema.Int64Attribute{Computed: true, Description: "Hosted package size in bytes, when available."},
 			"id": schema.StringAttribute{
 				Computed:    true,
 				Description: "Implementation ID",
@@ -149,6 +151,7 @@ func (m *RegistryProviderImplementationResourceModel) setFromAPI(impl *terrakube
 	m.Os = types.StringValue(impl.Os)
 	m.Arch = types.StringValue(impl.Arch)
 	m.Filename = types.StringValue(impl.Filename)
+	m.SizeBytes = types.Int64PointerValue(impl.SizeBytes)
 	m.DownloadUrl = stringFromAPI(m.DownloadUrl, impl.DownloadURL)
 	m.ShasumsUrl = stringFromAPI(m.ShasumsUrl, impl.ShasumsURL)
 	m.ShasumsSignatureUrl = stringFromAPI(m.ShasumsSignatureUrl, impl.ShasumsSignatureURL)

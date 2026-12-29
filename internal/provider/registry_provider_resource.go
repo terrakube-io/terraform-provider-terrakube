@@ -9,6 +9,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/boolplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/types"
@@ -29,6 +30,7 @@ type RegistryProviderResource struct {
 }
 
 type RegistryProviderResourceModel struct {
+	Hosted            types.Bool   `tfsdk:"hosted"`
 	ID                types.String `tfsdk:"id"`
 	OrganizationId    types.String `tfsdk:"organization_id"`
 	Name              types.String `tfsdk:"name"`
@@ -49,6 +51,7 @@ func (r *RegistryProviderResource) Schema(_ context.Context, _ resource.SchemaRe
 	resp.Schema = schema.Schema{
 		MarkdownDescription: "A provider in the private registry of an organization. Set `imported` and `registry_namespace` to mirror a provider from the public registry, and Terrakube keeps its versions up to date. Destroying the provider also deletes its versions and their implementations, since Terrakube does not delete them for you.",
 		Attributes: map[string]schema.Attribute{
+			"hosted": schema.BoolAttribute{Optional: true, Computed: true, PlanModifiers: []planmodifier.Bool{boolplanmodifier.RequiresReplaceIfConfigured()}, Description: "Store releases in Terrakube 2.35+. Cannot be combined with imported. Changing this forces a new resource."},
 			"id": schema.StringAttribute{
 				Computed:    true,
 				Description: "Provider ID",
@@ -135,6 +138,8 @@ func (v registryProviderImportValidator) MarkdownDescription(ctx context.Context
 
 func (registryProviderImportValidator) ValidateResource(ctx context.Context, req resource.ValidateConfigRequest, resp *resource.ValidateConfigResponse) {
 	var imported types.Bool
+	var hosted types.Bool
+	resp.Diagnostics.Append(req.Config.GetAttribute(ctx, path.Root("hosted"), &hosted)...)
 	var namespace types.String
 	resp.Diagnostics.Append(req.Config.GetAttribute(ctx, path.Root("imported"), &imported)...)
 	resp.Diagnostics.Append(req.Config.GetAttribute(ctx, path.Root("registry_namespace"), &namespace)...)
@@ -143,6 +148,8 @@ func (registryProviderImportValidator) ValidateResource(ctx context.Context, req
 	}
 
 	switch {
+	case imported.ValueBool() && hosted.ValueBool():
+		resp.Diagnostics.AddAttributeError(path.Root("hosted"), "Conflicting provider modes", "A hosted provider cannot be imported.")
 	case imported.ValueBool() && namespace.IsNull():
 		resp.Diagnostics.AddAttributeError(path.Root("registry_namespace"), "Missing registry namespace",
 			"registry_namespace is required when imported is true: Terrakube mirrors the provider from that namespace in the public registry.")
@@ -162,9 +169,14 @@ func (r *RegistryProviderResource) Configure(_ context.Context, req resource.Con
 func registryProviderAttributes(plan, prior *RegistryProviderResourceModel) patchAttributes {
 	attributes := patchAttributes{}
 	if prior == nil {
+		attributes.createBool("hosted", plan.Hosted)
 		attributes.createString("name", plan.Name)
 		attributes.createString("description", plan.Description)
 	} else {
+		if prior.Hosted.ValueBool() {
+			attributes.updateString("description", plan.Description, prior.Description)
+			return attributes
+		}
 		attributes.updateString("name", plan.Name, prior.Name)
 		attributes.updateString("description", plan.Description, prior.Description)
 	}
@@ -198,6 +210,7 @@ func (m *RegistryProviderResourceModel) setFromAPI(provider *terrakube.Provider)
 	m.Name = types.StringValue(provider.Name)
 	m.Description = stringFromAPI(m.Description, provider.Description)
 	m.Imported = types.BoolValue(provider.Imported)
+	m.Hosted = types.BoolPointerValue(provider.Hosted)
 	m.RegistryNamespace = stringFromAPI(m.RegistryNamespace, provider.RegistryNamespace)
 }
 
@@ -353,4 +366,21 @@ func (r *RegistryProviderResource) ImportState(ctx context.Context, req resource
 
 	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("organization_id"), idParts[0])...)
 	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("id"), idParts[1])...)
+}
+
+// ModifyPlan prevents renaming or mirroring a hosted provider in place.
+// Replacing one implicitly could delete hosted releases.
+func (r *RegistryProviderResource) ModifyPlan(ctx context.Context, req resource.ModifyPlanRequest, resp *resource.ModifyPlanResponse) {
+	if req.State.Raw.IsNull() || req.Plan.Raw.IsNull() {
+		return
+	}
+	var prior, plan RegistryProviderResourceModel
+	resp.Diagnostics.Append(req.State.Get(ctx, &prior)...)
+	resp.Diagnostics.Append(req.Plan.Get(ctx, &plan)...)
+	if resp.Diagnostics.HasError() || !prior.Hosted.ValueBool() || plan.Hosted.Equal(types.BoolValue(false)) {
+		return
+	}
+	if !plan.Name.IsUnknown() && !plan.Name.Equal(prior.Name) || plan.Imported.ValueBool() {
+		resp.Diagnostics.AddError("Hosted provider is immutable", "Create a separate provider to change the name or mirror an upstream provider. Existing hosted releases are tied to the original name.")
+	}
 }

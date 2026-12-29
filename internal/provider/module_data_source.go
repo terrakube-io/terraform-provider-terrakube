@@ -16,18 +16,22 @@ var (
 )
 
 type ModuleDataSourceModel struct {
-	ID             types.String `tfsdk:"id"`
-	OrganizationId types.String `tfsdk:"organization_id"`
-	Name           types.String `tfsdk:"name"`
-	ProviderName   types.String `tfsdk:"provider_name"`
-	Description    types.String `tfsdk:"description"`
-	Source         types.String `tfsdk:"source"`
-	VcsId          types.String `tfsdk:"vcs_id"`
-	SshId          types.String `tfsdk:"ssh_id"`
-	TagPrefix      types.String `tfsdk:"tag_prefix"`
-	Folder         types.String `tfsdk:"folder"`
-	RegistryPath   types.String `tfsdk:"registry_path"`
-	LatestVersion  types.String `tfsdk:"latest_version"`
+	NextRefresh       types.String `tfsdk:"next_refresh"`
+	LastRefresh       types.String `tfsdk:"last_refresh"`
+	LastTagDetectedAt types.String `tfsdk:"last_tag_detected_at"`
+	LastRefreshError  types.String `tfsdk:"last_refresh_error"`
+	ID                types.String `tfsdk:"id"`
+	OrganizationId    types.String `tfsdk:"organization_id"`
+	Name              types.String `tfsdk:"name"`
+	ProviderName      types.String `tfsdk:"provider_name"`
+	Description       types.String `tfsdk:"description"`
+	Source            types.String `tfsdk:"source"`
+	VcsId             types.String `tfsdk:"vcs_id"`
+	SshId             types.String `tfsdk:"ssh_id"`
+	TagPrefix         types.String `tfsdk:"tag_prefix"`
+	Folder            types.String `tfsdk:"folder"`
+	RegistryPath      types.String `tfsdk:"registry_path"`
+	LatestVersion     types.String `tfsdk:"latest_version"`
 }
 
 type ModuleDataSource struct {
@@ -50,6 +54,11 @@ func (d *ModuleDataSource) Schema(_ context.Context, _ datasource.SchemaRequest,
 	resp.Schema = schema.Schema{
 		MarkdownDescription: "Looks up a private registry module by name and provider within a Terrakube organization.",
 		Attributes: map[string]schema.Attribute{
+			"next_refresh":         schema.StringAttribute{Computed: true, Description: "Next scheduled refresh. Requires Terrakube 2.35 or later."},
+			"last_refresh":         schema.StringAttribute{Computed: true, Description: "Last refresh time. Requires Terrakube 2.35 or later."},
+			"last_tag_detected_at": schema.StringAttribute{Computed: true, Description: "Last time a new tag was detected. Requires Terrakube 2.35 or later."},
+			"last_refresh_error":   schema.StringAttribute{Computed: true, Description: "Error from the latest refresh. Requires Terrakube 2.35 or later."},
+
 			"id": schema.StringAttribute{
 				Computed:    true,
 				Description: "Module ID",
@@ -138,6 +147,10 @@ func (d *ModuleDataSource) Read(ctx context.Context, req datasource.ReadRequest,
 
 	state.ID = types.StringValue(found.ID)
 	state.Description = types.StringValue(found.Description)
+	state.NextRefresh = expiresAtState(state.NextRefresh, found.NextRefresh)
+	state.LastRefresh = expiresAtState(state.LastRefresh, found.LastRefresh)
+	state.LastTagDetectedAt = expiresAtState(state.LastTagDetectedAt, found.LastTagDetectedAt)
+	state.LastRefreshError = types.StringPointerValue(found.LastRefreshError)
 	state.Source = types.StringValue(found.Source)
 	state.VcsId = types.StringNull()
 	if found.Vcs != nil {
