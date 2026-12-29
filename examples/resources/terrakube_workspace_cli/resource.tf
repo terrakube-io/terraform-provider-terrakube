@@ -44,6 +44,9 @@ resource "terrakube_workspace_cli" "payments_api" {
   iac_version     = "1.5.7"
   project_id      = data.terrakube_project.project.id
 
+  # Optional: folder (working directory) in which the workspace runs.
+  folder = "/services/payments-api"
+
   # Terrakube 2.34.0+: require approval permission for applies without an approval step.
   require_approve_to_apply = true
 
