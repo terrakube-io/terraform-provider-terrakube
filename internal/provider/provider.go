@@ -281,6 +281,7 @@ func (p *TerrakubeProvider) Resources(ctx context.Context) []func() resource.Res
 		NewFederatedCredentialResource,
 		NewFederatedCredentialClaimResource,
 		NewProjectResource,
+		NewDefaultAgentResource, NewDefaultProjectResource,
 		NewProjectAccessResource,
 		NewOrganizationNotificationConfigurationResource,
 		NewWorkspaceNotificationConfigurationResource,
