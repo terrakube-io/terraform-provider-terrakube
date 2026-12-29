@@ -33,15 +33,20 @@ data "terrakube_workspace" "network" {
 - `branch` (String) Branch the workspace runs from. CLI workspaces have `remote-content`.
 - `deleted` (Boolean) Whether the workspace is marked as deleted.
 - `description` (String) Description of the workspace.
+- `effective_agent_id` (String) Resolved agent ID after inheritance. Requires Terrakube 2.35 or later.
+- `effective_execution_mode` (String) Resolved execution mode after inheritance. Requires Terrakube 2.35 or later.
 - `executionmode` (String) Execution mode of the workspace: `remote` or `local`.
 - `folder` (String) Folder in the repository where the workspace runs.
 - `global_remote_state` (Boolean) Whether every workspace in the organization may read this workspace's state.
 - `iactype` (String) IaC tool of the workspace: `terraform` or `tofu`.
 - `iacversion` (String) Version of the IaC tool.
 - `id` (String) ID of the workspace.
+- `inherit_agent` (Boolean) Use the agent inherited from the project or organization. Requires Terrakube 2.35 or later.
+- `inherit_execution_mode` (Boolean) Use the execution mode inherited from the project or organization. Requires Terrakube 2.35 or later.
 - `module_ssh_key` (String) SSH key ID used to download private Terraform/OpenTofu modules referenced via git-based module sources within this workspace
 - `organization_id` (String) ID of the organization the workspace belongs to.
 - `policy_compliance_status` (String) OPA Policy compliance status: UNKNOWN, COMPLIANT, NON_COMPLIANT, or EXEMPTED
+- `project_remote_state` (Boolean) Share state with workspaces in this project. Requires Terrakube 2.35 or later.
 - `require_approve_to_apply` (Boolean) Require approval permission to start an apply without a preceding approval step (Terrakube 2.34.0+)
 - `restrict_apply_to_configured_branch` (Boolean) Restrict infrastructure-changing runs to the configured workspace branch (Terrakube 2.34.0+)
 - `shared_ids` (Set of String) IDs of the workspaces that may read this workspace's state while `global_remote_state` is false.

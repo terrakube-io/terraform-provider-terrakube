@@ -117,8 +117,11 @@ resource "terrakube_workspace_vcs" "network" {
 - `folder` (String) Workspace VCS folder
 - `global_remote_state` (Boolean) Whether every workspace in the organization may read this workspace's state through the `terraform_remote_state` data source. Leave unset to preserve the server value (true on creation). Set to false and list the readers in `shared_ids` to share the state with chosen workspaces only.
 - `iac_type` (String) Workspace VCS IaC type (Supported values terraform or tofu)
+- `inherit_agent` (Boolean) Use the agent inherited from the project or organization. Requires Terrakube 2.35 or later.
+- `inherit_execution_mode` (Boolean) Use the execution mode inherited from the project or organization. Requires Terrakube 2.35 or later.
 - `module_ssh_key` (String) SSH key ID (see terrakube_ssh) used to download private Terraform/OpenTofu modules referenced via git-based module sources within this workspace. This key is not used to clone the workspace repository itself; use vcs_id or ssh_id for that. Leave unset to leave any existing value untouched; set to an empty string to clear it.
 - `project_id` (String) Id of the project this workspace belongs to. Leave unset to leave any existing project assignment (e.g. made outside Terraform) untouched.
+- `project_remote_state` (Boolean) Share state with workspaces in this project. Requires Terrakube 2.35 or later.
 - `require_approve_to_apply` (Boolean) Require approval permission to start an apply without a preceding approval step (Terrakube 2.34.0+). Updating requires organization workspace management permission. Leave unset to preserve the server value (false on creation).
 - `restrict_apply_to_configured_branch` (Boolean) Restrict apply and destroy to the configured workspace branch (Terrakube 2.34.0+). API runs pinned to a commit ID cannot change infrastructure. Terraform CLI uploads of local configuration can only run ordinary terraform plan; terraform apply, terraform destroy, and terraform plan -destroy are refused. Plan-only runs can use other branches. Updating requires organization workspace management permission. Leave unset to preserve the server value (false on creation).
 - `shared_ids` (Set of String) IDs of the workspaces that may read this workspace's state. Only used while `global_remote_state` is false: when it is true, every workspace in the organization may read the state. Leave unset to preserve the server value; set to an empty set to clear it.
@@ -127,6 +130,8 @@ resource "terrakube_workspace_vcs" "network" {
 
 ### Read-Only
 
+- `effective_agent_id` (String) Resolved agent ID after inheritance. Requires Terrakube 2.35 or later.
+- `effective_execution_mode` (String) Resolved execution mode after inheritance. Requires Terrakube 2.35 or later.
 - `id` (String) Workspace CLI Id
 - `policy_compliance_status` (String) OPA Policy compliance status: UNKNOWN, COMPLIANT, NON_COMPLIANT, or EXEMPTED
 
