@@ -1,0 +1,1 @@
+terraform import terrakube_announcement.example organization_id,id
