@@ -3,6 +3,7 @@ package provider
 import (
 	"context"
 	"fmt"
+	"github.com/hashicorp/terraform-plugin-framework/types"
 	"io"
 	"math/big"
 	"net/http"
@@ -597,5 +598,18 @@ func TestWorkspaceWebhookEventResource_Delete_SendsAtomicRemove(t *testing.T) {
 		case listed && (!strings.Contains(operations[0], `"op":"remove"`) || !strings.Contains(operations[0], `"href":"/webhook/wh-1/events/event-1"`)):
 			t.Errorf("expected a remove of /webhook/wh-1/events/event-1, got: %s", operations[0])
 		}
+	}
+}
+
+func TestPRApplyRequirement(t *testing.T) {
+	m := WorkspaceWebhookEventResourceModel{}
+	a, _ := webhookEventAttributes(t.Context(), m)
+	if _, ok := a["prApplyRequirement"]; ok {
+		t.Fatal("must omit requirement for older servers")
+	}
+	m.PRApplyRequirement = types.StringValue("APPROVED")
+	a, _ = webhookEventAttributes(t.Context(), m)
+	if a["prApplyRequirement"] != "APPROVED" {
+		t.Fatal(a)
 	}
 }

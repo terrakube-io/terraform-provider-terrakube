@@ -48,8 +48,9 @@ resource "terrakube_workspace_webhook_event" "pull_request" {
   priority    = 100
   template_id = data.terrakube_organization_template.plan.id
 
-  pr_workflow_enabled = true
-  pr_apply_enabled    = false
+  pr_workflow_enabled  = true
+  pr_apply_enabled     = false
+  pr_apply_requirement = "APPROVED" # Terrakube 2.35+
 }
 
 # Plan and apply on pushes to main. path_type defaults to REGEX, so each path
@@ -78,6 +79,7 @@ resource "terrakube_workspace_webhook_event" "push_main" {
 - `path` (List of String) A list of file paths that must match a changed file for a run to trigger. Each entry is interpreted according to `path_type`: a regular expression when `REGEX` (default), or a simple wildcard pattern such as `terraform/*` or `modules/**` when `PATTERN`.
 - `path_type` (String) How entries in `path` are matched against changed files. `REGEX` (default) treats each entry as a full regular expression. `PATTERN` treats each entry as a simple wildcard pattern where `*` matches any sequence of characters and `?` matches a single character. Branch matching always uses regex regardless of this setting. Requires Terrakube 2.31.0 or later; older servers ignore this attribute.
 - `pr_apply_enabled` (Boolean) Allow the `terrakube apply` PR-comment command to apply this workspace (`PULL_REQUEST` events only). Requires `pr_workflow_enabled` to also be true. Requires a Terrakube release including this field (targeted for 2.33.0); older instances will ignore or reject it.
+- `pr_apply_requirement` (String) PR apply permission for Terrakube 2.35+. The stricter organization or webhook requirement wins.
 - `pr_workflow_enabled` (Boolean) Post plan results as a comment on the pull/merge request (`PULL_REQUEST` events only), and accept a `terrakube plan` PR-comment command to re-run it.
 - `priority` (Number) The priority of this webhook event
 - `template_id` (String) The template id to use for the run.
