@@ -19,6 +19,7 @@ var parentAttributes = []string{
 
 // Attributes with a parent's name that point at something the resource can change in place.
 var parentAttributesUpdatedInPlace = map[string]string{
+	"default_project.project_id":               "the assignment belongs to the organization and can target a different project",
 	"workspace_cli.project_id":                 "a workspace can move to another project",
 	"workspace_vcs.project_id":                 "a workspace can move to another project",
 	"policy_exemption.policy_set_id":           "what the exemption applies to, not where it lives",
