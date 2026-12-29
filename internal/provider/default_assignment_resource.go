@@ -26,16 +26,20 @@ type defaultModel struct {
 }
 
 func NewDefaultProjectResource() resource.Resource { return &defaultAssignment{} }
-func NewDefaultAgentResource() resource.Resource   { return &defaultAssignment{agent: true} }
+
+func NewDefaultAgentResource() resource.Resource { return &defaultAssignment{agent: true} }
+
 func (r *defaultAssignment) Metadata(_ context.Context, q resource.MetadataRequest, s *resource.MetadataResponse) {
 	s.TypeName = q.ProviderTypeName + "_default_project"
 	if r.agent {
 		s.TypeName = q.ProviderTypeName + "_default_agent"
 	}
 }
+
 func (r *defaultAssignment) Configure(_ context.Context, q resource.ConfigureRequest, s *resource.ConfigureResponse) {
 	r.client = configuredClient(q.ProviderData, &s.Diagnostics, "Default assignment")
 }
+
 func (r *defaultAssignment) Schema(_ context.Context, _ resource.SchemaRequest, s *resource.SchemaResponse) {
 	replace := []planmodifier.String{stringplanmodifier.RequiresReplace()}
 	a := map[string]schema.Attribute{"organization_id": schema.StringAttribute{Required: true, PlanModifiers: replace, Description: "Organization that owns the assignment. Changing this forces a new resource."}}
@@ -49,6 +53,7 @@ func (r *defaultAssignment) Schema(_ context.Context, _ resource.SchemaRequest, 
 		a["project_id"] = schema.StringAttribute{Required: true, Description: "Project to use by default."}
 	}
 }
+
 func (r *defaultAssignment) patch(m defaultModel, remove bool) tk.Patch {
 	if r.agent {
 		id := m.Agent.ValueStringPointer()
@@ -63,6 +68,7 @@ func (r *defaultAssignment) patch(m defaultModel, remove bool) tk.Patch {
 	}
 	return tk.Patch{Attributes: map[string]any{"default_project_id": id}}
 }
+
 func (r *defaultAssignment) write(ctx context.Context, m defaultModel, remove bool) error {
 	p := r.patch(m, remove)
 	var err error
@@ -89,6 +95,7 @@ func (r *defaultAssignment) load(ctx context.Context, src defaultReader, m *defa
 	}
 	return d
 }
+
 func (r *defaultAssignment) save(ctx context.Context, dst *tfsdk.State, m defaultModel) diag.Diagnostics {
 	d := dst.SetAttribute(ctx, path.Root("organization_id"), m.Organization)
 	d.Append(dst.SetAttribute(ctx, path.Root("project_id"), m.Project)...)
@@ -102,6 +109,7 @@ func (r *defaultAssignment) save(ctx context.Context, dst *tfsdk.State, m defaul
 	d.Append(dst.SetAttribute(ctx, path.Root("id"), id)...)
 	return d
 }
+
 func (r *defaultAssignment) Create(ctx context.Context, q resource.CreateRequest, s *resource.CreateResponse) {
 	var m defaultModel
 	s.Diagnostics.Append(r.load(ctx, q.Plan, &m)...)
@@ -115,6 +123,7 @@ func (r *defaultAssignment) Create(ctx context.Context, q resource.CreateRequest
 	s.Diagnostics.Append(r.save(ctx, &s.State, m)...)
 	s.Diagnostics.Append(defaultIdentity.set(ctx, s.State, s.Identity)...)
 }
+
 func (r *defaultAssignment) Update(ctx context.Context, q resource.UpdateRequest, s *resource.UpdateResponse) {
 	var m defaultModel
 	s.Diagnostics.Append(r.load(ctx, q.Plan, &m)...)
@@ -128,12 +137,14 @@ func (r *defaultAssignment) Update(ctx context.Context, q resource.UpdateRequest
 	s.Diagnostics.Append(r.save(ctx, &s.State, m)...)
 	s.Diagnostics.Append(defaultIdentity.set(ctx, s.State, s.Identity)...)
 }
+
 func (r *defaultAssignment) Read(ctx context.Context, q resource.ReadRequest, s *resource.ReadResponse) {
 	var m defaultModel
 	s.Diagnostics.Append(r.load(ctx, q.State, &m)...)
 	if s.Diagnostics.HasError() {
 		return
 	}
+	s.Diagnostics.Append(defaultIdentity.set(ctx, q.State, s.Identity)...)
 	var a *tk.Agent
 	var err error
 	if r.agent && !m.Project.IsNull() {
@@ -173,6 +184,7 @@ func (r *defaultAssignment) Read(ctx context.Context, q resource.ReadRequest, s 
 	s.Diagnostics.Append(r.save(ctx, &s.State, m)...)
 	s.Diagnostics.Append(defaultIdentity.set(ctx, s.State, s.Identity)...)
 }
+
 func (r *defaultAssignment) Delete(ctx context.Context, q resource.DeleteRequest, s *resource.DeleteResponse) {
 	var m defaultModel
 	s.Diagnostics.Append(r.load(ctx, q.State, &m)...)
@@ -183,6 +195,7 @@ func (r *defaultAssignment) Delete(ctx context.Context, q resource.DeleteRequest
 		reportClientError(&s.Diagnostics, "clearing default", err)
 	}
 }
+
 func (r *defaultAssignment) ImportState(ctx context.Context, q resource.ImportStateRequest, s *resource.ImportStateResponse) {
 	if q.ID == "" && q.Identity != nil {
 		s.Diagnostics.Append(q.Identity.GetAttribute(ctx, path.Root("id"), &q.ID)...)
@@ -195,7 +208,11 @@ func (r *defaultAssignment) ImportState(ctx context.Context, q resource.ImportSt
 		keys = append(keys, "project_id")
 	}
 	importParts(ctx, q, s, keys...)
+	if !s.Diagnostics.HasError() {
+		s.Diagnostics.Append(s.State.SetAttribute(ctx, path.Root("id"), q.ID)...)
+	}
 }
+
 func importParts(ctx context.Context, q resource.ImportStateRequest, s *resource.ImportStateResponse, keys ...string) {
 	parts := strings.Split(q.ID, ",")
 	if len(parts) != len(keys) || strings.Contains(","+q.ID+",", ",,") {

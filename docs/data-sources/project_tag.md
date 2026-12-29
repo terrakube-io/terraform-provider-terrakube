@@ -13,9 +13,18 @@ Query a tag attached to a Terrakube project by the tag name.
 ## Example Usage
 
 ```terraform
+data "terrakube_organization" "org" {
+  name = "my-organization"
+}
+
+data "terrakube_project" "example" {
+  organization = data.terrakube_organization.org.name
+  name         = "payments"
+}
+
 data "terrakube_project_tag" "example" {
-  organization_id = terrakube_organization.example.id
-  project_id      = terrakube_project.example.id
+  organization_id = data.terrakube_organization.org.id
+  project_id      = data.terrakube_project.example.id
   name            = "environment"
 }
 ```

@@ -13,6 +13,11 @@ Apply a collection to a workspace or, with Terrakube 2.35+, a project or organiz
 ## Example Usage
 
 ```terraform
+data "terrakube_project" "example" {
+  organization = data.terrakube_organization.org.name
+  name         = "payments"
+}
+
 data "terrakube_organization" "org" {
   name = "my-organization"
 }
@@ -40,7 +45,7 @@ resource "terrakube_collection_reference" "project" {
   organization_id = data.terrakube_organization.org.id
   collection_id   = data.terrakube_collection.aws_defaults.id
   scope           = "PROJECT"
-  project_id      = terrakube_project.example.id
+  project_id      = data.terrakube_project.example.id
 }
 ```
 
