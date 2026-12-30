@@ -22,6 +22,9 @@ func TestPolicyExemptionResource_AddressPlan(t *testing.T) {
 	s, obj := policyExemptionResourceSchemaAndType(t, ctx)
 	fields := func(address, expiry any) tftypes.Value {
 		return buildObjectValue(obj, map[string]tftypes.Value{
+			"id":               tftypes.NewValue(tftypes.String, "e"),
+			"organization_id":  tftypes.NewValue(tftypes.String, "o"),
+			"policy_set_id":    tftypes.NewValue(tftypes.String, "ps"),
 			"resource_address": tftypes.NewValue(tftypes.String, address),
 			"expires_at":       tftypes.NewValue(tftypes.String, expiry),
 		})
@@ -37,12 +40,39 @@ func TestPolicyExemptionResource_AddressPlan(t *testing.T) {
 			t.Fatal("unresolved address must not create an unrestricted exemption")
 		}
 	})
+	t.Run("fractional apply", func(t *testing.T) {
+		invalid := tfsdk.Plan{Schema: s, Raw: fields(exemptionAddress, "2032-01-01T00:00:00.123Z")}
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+			t.Errorf("unexpected %s before expiry validation", req.Method)
+			w.WriteHeader(http.StatusBadRequest)
+		}))
+		defer server.Close()
+		r := &PolicyExemptionResource{client: newTestClient(server.Client(), server.URL)}
+		created := resource.CreateResponse{State: tfsdk.State{Schema: s}}
+		r.Create(ctx, resource.CreateRequest{Plan: invalid}, &created)
+		if !created.Diagnostics.HasError() {
+			t.Fatal("fractional create must fail before writing")
+		}
+		prior := tfsdk.State{Schema: s, Raw: scoped}
+		updated := resource.UpdateResponse{State: prior}
+		r.Update(ctx, resource.UpdateRequest{State: prior, Plan: invalid}, &updated)
+		if !updated.Diagnostics.HasError() || !updated.State.Raw.Equal(scoped) {
+			t.Fatal("fractional update must fail without changing state")
+		}
+	})
 	for _, tc := range []struct {
 		name          string
 		prior, config tftypes.Value
 		reject        bool
 	}{
 		{"new", none, scoped, false},
+		{"fractional create", none, fields(exemptionAddress, "2032-01-01T00:00:00.123Z"), true},
+		{"fractional edit", scoped, fields(exemptionAddress, "2032-01-01T00:00:00.000000001Z"), true},
+		{"fractional retarget", scoped, fields("aws_instance.web[0]", "2032-01-01T01:00:00.123+01:00"), true},
+		{"subnanosecond", none, fields(exemptionAddress, "2032-01-01T00:00:00.0000000001Z"), true},
+		{"unscoped", none, fields(nil, "2032-01-01T00:00:00.123Z"), false},
+		{"zero fraction", none, fields(exemptionAddress, "2032-01-01T00:00:00.000Z"), false},
+		{"offset", scoped, fields(exemptionAddress, "2032-01-01T02:00:00+02:00"), false},
 		{"destroy", scoped, none, false},
 		{"legacy", unscoped, fields(nil, nil), false},
 		{"import", scoped, fields(nil, exemptionExpiry), true},

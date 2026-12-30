@@ -55,7 +55,7 @@ resource "terrakube_policy_exemption" "apim_gateway_exemption" {
 
 ### Optional
 
-- `expires_at` (String) Expiration timestamp in RFC3339 format (e.g. 2026-12-31T23:59:59Z). After this date, the exemption automatically deactivates.
+- `expires_at` (String) Expiration timestamp in RFC3339 format (e.g. 2026-12-31T23:59:59Z). After this date, the exemption automatically deactivates. When resource_address is set, use whole seconds. UTC offsets and zero fractional seconds are accepted.
 - `project_id` (String) Optional project ID to restrict the exemption to all workspaces in a project
 - `resource_address` (String) Exact Terraform resource address, including module paths and instance keys. Upgrade the API and all executors before using this argument. Omitting it on creation covers the whole rule within its scope. Keep the address and any expiry in the configuration after import. To remove a restriction, clear it explicitly in Terrakube and refresh state. New and changed restrictions require read access and remain expired until verified. If verification fails, review the saved address and expiry before retrying.
 - `workspace_id` (String) Optional workspace ID to restrict the exemption to a specific workspace

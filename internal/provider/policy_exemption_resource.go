@@ -3,6 +3,7 @@ package provider
 import (
 	"context"
 	"fmt"
+	"regexp"
 	"strings"
 	"time"
 	"unicode"
@@ -92,7 +93,7 @@ func (r *PolicyExemptionResource) Schema(ctx context.Context, req resource.Schem
 			},
 			"expires_at": schema.StringAttribute{
 				Optional:    true,
-				Description: "Expiration timestamp in RFC3339 format (e.g. 2026-12-31T23:59:59Z). After this date, the exemption automatically deactivates.",
+				Description: "Expiration timestamp in RFC3339 format (e.g. 2026-12-31T23:59:59Z). After this date, the exemption automatically deactivates. When resource_address is set, use whole seconds. UTC offsets and zero fractional seconds are accepted.",
 			},
 			"workspace_id": schema.StringAttribute{
 				Optional:    true,
@@ -109,12 +110,19 @@ func (r *PolicyExemptionResource) Schema(ctx context.Context, req resource.Schem
 // Replacement plans lose prior computed values. Require an explicit address
 // before Terraform can replace a restricted exemption with a rule-wide one.
 func (r *PolicyExemptionResource) ModifyPlan(ctx context.Context, req resource.ModifyPlanRequest, resp *resource.ModifyPlanResponse) {
-	if req.State.Raw.IsNull() || req.Plan.Raw.IsNull() {
+	if req.Plan.Raw.IsNull() {
 		return
 	}
 	var prior, configured PolicyExemptionResourceModel
-	resp.Diagnostics.Append(req.State.Get(ctx, &prior)...)
 	resp.Diagnostics.Append(req.Config.Get(ctx, &configured)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+	validateExemptionExpiry(configured, &resp.Diagnostics)
+	if req.State.Raw.IsNull() {
+		return
+	}
+	resp.Diagnostics.Append(req.State.Get(ctx, &prior)...)
 	if !resp.Diagnostics.HasError() {
 		validateExemptionEdit(prior, configured, &resp.Diagnostics)
 	}
@@ -158,7 +166,24 @@ func (r *PolicyExemptionResource) Configure(ctx context.Context, req resource.Co
 	r.client = configuredClient(req.ProviderData, &resp.Diagnostics, "Policy Exemption Resource")
 }
 
+// time.Parse truncates fractions beyond nine digits.
+var nonZeroExpiryFraction = regexp.MustCompile(`[.,]0*[1-9]`)
+
+// Elide returns whole seconds. A fractional expiry cannot survive a scoped
+// write and verification, even if the server accepts the timestamp.
+func validateExemptionExpiry(model PolicyExemptionResourceModel, diags *diag.Diagnostics) {
+	if model.ResourceAddress.IsNull() || model.ResourceAddress.IsUnknown() || model.ExpiresAt.IsNull() || model.ExpiresAt.IsUnknown() {
+		return
+	}
+	value := model.ExpiresAt.ValueString()
+	if _, err := time.Parse(time.RFC3339, value); err != nil || nonZeroExpiryFraction.MatchString(value) {
+		diags.AddAttributeError(path.Root("expires_at"), "Invalid exemption expiry",
+			"Use an RFC3339 timestamp with whole seconds when resource_address is set, for example 2032-01-01T00:00:00Z.")
+	}
+}
+
 func validateExemptionWrite(plan PolicyExemptionResourceModel, diags *diag.Diagnostics) {
+	validateExemptionExpiry(plan, diags)
 	if plan.ResourceAddress.IsUnknown() || (!plan.ResourceAddress.IsNull() && plan.ExpiresAt.IsUnknown()) {
 		diags.AddError("Unknown exemption restriction", "Resolve the exact resource address and any expiry before applying this exemption.")
 	}
