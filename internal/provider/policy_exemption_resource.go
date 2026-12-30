@@ -5,12 +5,16 @@ import (
 	"fmt"
 	"strings"
 	"time"
+	"unicode"
+	"unicode/utf16"
 
+	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
+	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/hashicorp/terraform-plugin-log/tflog"
 	terrakube "github.com/terrakube-io/terrakube-go"
@@ -20,6 +24,7 @@ var _ resource.Resource = &PolicyExemptionResource{}
 var _ resource.ResourceWithConfigure = &PolicyExemptionResource{}
 var _ resource.ResourceWithImportState = &PolicyExemptionResource{}
 var _ resource.ResourceWithIdentity = &PolicyExemptionResource{}
+var _ resource.ResourceWithModifyPlan = &PolicyExemptionResource{}
 
 type PolicyExemptionResource struct {
 	client *terrakube.Client
@@ -29,6 +34,7 @@ type PolicyExemptionResourceModel struct {
 	ID              types.String `tfsdk:"id"`
 	OrganizationId  types.String `tfsdk:"organization_id"`
 	PolicySetId     types.String `tfsdk:"policy_set_id"`
+	ResourceAddress types.String `tfsdk:"resource_address"`
 	RuleId          types.String `tfsdk:"rule_id"`
 	TicketReference types.String `tfsdk:"ticket_reference"`
 	Justification   types.String `tfsdk:"justification"`
@@ -71,6 +77,11 @@ func (r *PolicyExemptionResource) Schema(ctx context.Context, req resource.Schem
 				Required:    true,
 				Description: "OPA Rego rule ID or package path (e.g. azure_apim_no_public_network)",
 			},
+			"resource_address": schema.StringAttribute{
+				Optional:    true,
+				Description: "Exact Terraform resource address, including module paths and instance keys. Upgrade the API and all executors before using this argument. Omitting it on creation covers the whole rule within its scope. Keep the address and any expiry in the configuration after import. To remove a restriction, clear it explicitly in Terrakube and refresh state. New and changed restrictions require read access and remain expired until verified. If verification fails, review the saved address and expiry before retrying.",
+				Validators:  []validator.String{exemptionAddressValidator{}},
+			},
 			"ticket_reference": schema.StringAttribute{
 				Required:    true,
 				Description: "Ticketing system reference (e.g. Jira SEC-8842, ServiceNow RITM10293)",
@@ -95,18 +106,73 @@ func (r *PolicyExemptionResource) Schema(ctx context.Context, req resource.Schem
 	}
 }
 
+// Replacement plans lose prior computed values. Require an explicit address
+// before Terraform can replace a restricted exemption with a rule-wide one.
+func (r *PolicyExemptionResource) ModifyPlan(ctx context.Context, req resource.ModifyPlanRequest, resp *resource.ModifyPlanResponse) {
+	if req.State.Raw.IsNull() || req.Plan.Raw.IsNull() {
+		return
+	}
+	var prior, configured PolicyExemptionResourceModel
+	resp.Diagnostics.Append(req.State.Get(ctx, &prior)...)
+	resp.Diagnostics.Append(req.Config.Get(ctx, &configured)...)
+	if !resp.Diagnostics.HasError() {
+		validateExemptionEdit(prior, configured, &resp.Diagnostics)
+	}
+}
+
+func validateExemptionEdit(prior, configured PolicyExemptionResourceModel, diags *diag.Diagnostics) {
+	if prior.ResourceAddress.IsNull() && configured.ResourceAddress.IsNull() {
+		return
+	}
+	if !prior.ResourceAddress.IsNull() && (configured.ResourceAddress.IsNull() || configured.ResourceAddress.IsUnknown()) {
+		diags.AddAttributeError(path.Root("resource_address"), "Resource address required for a restricted exemption",
+			"Set resource_address to the saved address or another exact address before applying. To broaden this exemption, review and clear its restriction in Terrakube first.")
+	}
+	if !prior.ExpiresAt.IsNull() && (configured.ExpiresAt.IsNull() || configured.ExpiresAt.IsUnknown()) {
+		diags.AddAttributeError(path.Root("expires_at"), "Expiry required for a time-limited restriction",
+			"Set expires_at to the saved expiry or another date. To remove the time limit, review and clear it in Terrakube first.")
+	}
+}
+
+type exemptionAddressValidator struct{}
+
+func (exemptionAddressValidator) Description(context.Context) string {
+	return "Use an exact address of up to 512 UTF-16 code units without surrounding whitespace or control characters."
+}
+
+func (v exemptionAddressValidator) MarkdownDescription(ctx context.Context) string {
+	return v.Description(ctx)
+}
+
+func (v exemptionAddressValidator) ValidateString(ctx context.Context, req validator.StringRequest, resp *validator.StringResponse) {
+	if req.ConfigValue.IsNull() || req.ConfigValue.IsUnknown() {
+		return
+	}
+	address := req.ConfigValue.ValueString()
+	if address == "" || strings.TrimSpace(address) != address || strings.ContainsFunc(address, unicode.IsControl) || len(utf16.Encode([]rune(address))) > 512 {
+		resp.Diagnostics.AddAttributeError(req.Path, "Invalid policy exemption address", v.Description(ctx))
+	}
+}
+
 func (r *PolicyExemptionResource) Configure(ctx context.Context, req resource.ConfigureRequest, resp *resource.ConfigureResponse) {
 	r.client = configuredClient(req.ProviderData, &resp.Diagnostics, "Policy Exemption Resource")
+}
+
+func validateExemptionWrite(plan PolicyExemptionResourceModel, diags *diag.Diagnostics) {
+	if plan.ResourceAddress.IsUnknown() || (!plan.ResourceAddress.IsNull() && plan.ExpiresAt.IsUnknown()) {
+		diags.AddError("Unknown exemption restriction", "Resolve the exact resource address and any expiry before applying this exemption.")
+	}
 }
 
 func (r *PolicyExemptionResource) Create(ctx context.Context, req resource.CreateRequest, resp *resource.CreateResponse) {
 	var plan PolicyExemptionResourceModel
 	resp.Diagnostics.Append(req.Plan.Get(ctx, &plan)...)
+	validateExemptionWrite(plan, &resp.Diagnostics)
 	if resp.Diagnostics.HasError() {
 		return
 	}
-
 	attributes := patchAttributes{}
+	attributes.createString("resourceAddress", plan.ResourceAddress)
 	attributes.createString("ruleId", plan.RuleId)
 	attributes.createString("ticketReference", plan.TicketReference)
 	attributes.createString("justification", plan.Justification)
@@ -159,15 +225,49 @@ func (r *PolicyExemptionResource) Update(ctx context.Context, req resource.Updat
 		return
 	}
 
+	validateExemptionWrite(plan, &resp.Diagnostics)
+	validateExemptionEdit(state, plan, &resp.Diagnostics)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+
 	attributes := patchAttributes{}
+	// Null in the configuration must never become "resourceAddress": null.
+	// A stale plan must not undo a restriction that changed since the last read.
+	if !plan.ResourceAddress.Equal(state.ResourceAddress) {
+		attributes.createString("resourceAddress", plan.ResourceAddress)
+	}
 	attributes.updateString("ruleId", plan.RuleId, state.RuleId)
 	attributes.updateString("ticketReference", plan.TicketReference, state.TicketReference)
 	attributes.updateString("justification", plan.Justification, state.Justification)
-	attributes.updateString("expiresAt", plan.ExpiresAt, state.ExpiresAt)
-
 	id := state.ID.ValueString()
+	scoped := !state.ResourceAddress.IsNull() || !plan.ResourceAddress.IsNull()
+	if !scoped || !plan.ExpiresAt.Equal(state.ExpiresAt) {
+		attributes.updateString("expiresAt", plan.ExpiresAt, state.ExpiresAt)
+	}
+	if scoped {
+		current, err := r.client.PolicyExemptions.GetByID(ctx, id)
+		if err != nil {
+			reportClientError(&resp.Diagnostics, "checking the current exemption address", err)
+			return
+		}
+		if !state.ResourceAddress.Equal(types.StringPointerValue(current.ResourceAddress)) {
+			resp.Diagnostics.AddError("Policy exemption address changed", "The current address differs from the plan. Refresh the state and review the exemption before applying again.")
+			return
+		}
+		if !state.ExpiresAt.Equal(expiresAtState(state.ExpiresAt, current.ExpiresAt)) {
+			resp.Diagnostics.AddError("Policy exemption expiry changed", "The current expiry differs from the plan. Refresh the state and review the exemption before applying again.")
+			return
+		}
+	}
 	patch := terrakube.Patch{Attributes: attributes, Relationships: policyExemptionRelationships(plan)}
 	exemption, err := r.client.PolicyExemptions.UpdateFieldsByID(ctx, id, patch)
+	if scoped && err != nil {
+		// A failed capability check or verification may also be a GET error.
+		// Do not interpret it as a successful PATCH or remove the prior state.
+		reportClientError(&resp.Diagnostics, "setting the policy exemption address", err)
+		return
+	}
 	if terrakube.IsNotFound(err) {
 		tflog.Warn(ctx, "Policy exemption not found during update, removing from state", map[string]any{"id": id})
 		resp.State.RemoveResource(ctx)
@@ -235,6 +335,7 @@ func policyExemptionRelationships(model PolicyExemptionResourceModel) map[string
 
 func setPolicyExemptionState(model *PolicyExemptionResourceModel, exemption *terrakube.PolicyExemption) {
 	model.ID = types.StringValue(exemption.ID)
+	model.ResourceAddress = types.StringPointerValue(exemption.ResourceAddress)
 	model.RuleId = types.StringValue(stringOrEmpty(exemption.RuleID))
 	model.TicketReference = types.StringValue(stringOrEmpty(exemption.TicketReference))
 	model.Justification = types.StringValue(stringOrEmpty(exemption.Justification))

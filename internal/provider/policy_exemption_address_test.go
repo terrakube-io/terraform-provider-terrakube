@@ -1,0 +1,169 @@
+package provider
+
+import (
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+
+	"github.com/hashicorp/terraform-plugin-framework/resource"
+	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
+	"github.com/hashicorp/terraform-plugin-framework/tfsdk"
+	"github.com/hashicorp/terraform-plugin-framework/types"
+	"github.com/hashicorp/terraform-plugin-go/tftypes"
+)
+
+const exemptionAddress = "module.edge[\"eu\"].aws_instance.web[1]"
+const exemptionExpiry = "2032-01-01T00:00:00Z"
+
+func TestPolicyExemptionResource_AddressPlan(t *testing.T) {
+	ctx := t.Context()
+	s, obj := policyExemptionResourceSchemaAndType(t, ctx)
+	fields := func(address, expiry any) tftypes.Value {
+		return buildObjectValue(obj, map[string]tftypes.Value{
+			"resource_address": tftypes.NewValue(tftypes.String, address),
+			"expires_at":       tftypes.NewValue(tftypes.String, expiry),
+		})
+	}
+	scoped := fields(exemptionAddress, exemptionExpiry)
+	unscoped := fields(nil, exemptionExpiry)
+	none := tftypes.NewValue(obj, nil)
+	t.Run("unresolved create", func(t *testing.T) {
+		req := resource.CreateRequest{Plan: tfsdk.Plan{Schema: s, Raw: fields(tftypes.UnknownValue, exemptionExpiry)}}
+		resp := resource.CreateResponse{State: tfsdk.State{Schema: s}}
+		(&PolicyExemptionResource{}).Create(ctx, req, &resp)
+		if !resp.Diagnostics.HasError() {
+			t.Fatal("unresolved address must not create an unrestricted exemption")
+		}
+	})
+	for _, tc := range []struct {
+		name          string
+		prior, config tftypes.Value
+		reject        bool
+	}{
+		{"new", none, scoped, false},
+		{"destroy", scoped, none, false},
+		{"legacy", unscoped, fields(nil, nil), false},
+		{"import", scoped, fields(nil, exemptionExpiry), true},
+		{"unknown address", scoped, fields(tftypes.UnknownValue, exemptionExpiry), true},
+		{"omitted expiry", scoped, fields(exemptionAddress, nil), true},
+		{"unknown expiry", scoped, fields(exemptionAddress, tftypes.UnknownValue), true},
+		{"keep", scoped, scoped, false},
+		{"narrow", unscoped, scoped, false},
+		{"move", scoped, fields("aws_instance.web[0]", exemptionExpiry), false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			req := resource.ModifyPlanRequest{
+				State:  tfsdk.State{Schema: s, Raw: tc.prior},
+				Plan:   tfsdk.Plan{Schema: s, Raw: tc.config},
+				Config: tfsdk.Config{Schema: s, Raw: tc.config},
+			}
+			var resp resource.ModifyPlanResponse
+			(&PolicyExemptionResource{}).ModifyPlan(ctx, req, &resp)
+			if resp.Diagnostics.HasError() != tc.reject {
+				t.Fatalf("want rejection %v, got %v", tc.reject, resp.Diagnostics)
+			}
+		})
+	}
+}
+
+func TestPolicyExemptionResource_AddressValidation(t *testing.T) {
+	for _, tc := range []struct {
+		value  types.String
+		reject bool
+	}{
+		{types.StringNull(), false}, {types.StringUnknown(), false},
+		{types.StringValue(exemptionAddress), false},
+		{types.StringValue(strings.Repeat("x", 512)), false},
+		{types.StringValue(strings.Repeat("x", 513)), true},
+		{types.StringValue(strings.Repeat("😀", 257)), true},
+		{types.StringValue(""), true}, {types.StringValue("  "), true},
+		{types.StringValue("aws_instance.web "), true},
+		{types.StringValue("a\nb"), true},
+	} {
+		var resp validator.StringResponse
+		exemptionAddressValidator{}.ValidateString(t.Context(), validator.StringRequest{ConfigValue: tc.value}, &resp)
+		if resp.Diagnostics.HasError() != tc.reject {
+			t.Errorf("%v: want rejection %v, got %v", tc.value, tc.reject, resp.Diagnostics)
+		}
+	}
+}
+
+func TestPolicyExemptionResource_AddressUpdate(t *testing.T) {
+	ctx := t.Context()
+	s, obj := policyExemptionResourceSchemaAndType(t, ctx)
+	value := func(address any, ticket string) tftypes.Value {
+		return buildObjectValue(obj, map[string]tftypes.Value{
+			"id":               tftypes.NewValue(tftypes.String, "ex-1"),
+			"policy_set_id":    tftypes.NewValue(tftypes.String, "ps-1"),
+			"resource_address": tftypes.NewValue(tftypes.String, address),
+			"ticket_reference": tftypes.NewValue(tftypes.String, ticket),
+			"expires_at":       tftypes.NewValue(tftypes.String, exemptionExpiry),
+		})
+	}
+	document := func(address, expiry string) string {
+		return fmt.Sprintf(`{"data":{"type":"policy_exemption","id":"ex-1","attributes":{
+			"resourceAddress":%q,"expiresAt":%q,"ticketReference":"TEST-2"
+		}}}`, address, expiry)
+	}
+	t.Run("omitted restriction", func(t *testing.T) {
+		req := resource.UpdateRequest{
+			State: tfsdk.State{Schema: s, Raw: value(exemptionAddress, "TEST-1")},
+			Plan:  tfsdk.Plan{Schema: s, Raw: value(nil, "TEST-2")},
+		}
+		resp := resource.UpdateResponse{State: req.State}
+		(&PolicyExemptionResource{}).Update(ctx, req, &resp)
+		if !resp.Diagnostics.HasError() || !resp.State.Raw.Equal(req.State.Raw) {
+			t.Errorf("expected a diagnostic before writing, got %v", resp.Diagnostics)
+		}
+	})
+	t.Run("edit ticket", func(t *testing.T) {
+		server, sent := policyTestServer(t, document(exemptionAddress, exemptionExpiry))
+		state := runUpdate(t, &PolicyExemptionResource{client: newTestClient(server.Client(), server.URL)},
+			value(exemptionAddress, "TEST-1"), value(exemptionAddress, "TEST-2"))
+		attrs := sentAttributes(sent(http.MethodPatch))
+		if _, ok := attrs["resourceAddress"]; ok {
+			t.Errorf("unexpected address in sparse PATCH: %v", attrs)
+		}
+		if _, ok := attrs["expiresAt"]; ok {
+			t.Errorf("unexpected expiry in sparse PATCH: %v", attrs)
+		}
+		if got := policyStateString(t, state, "resource_address"); got != exemptionAddress {
+			t.Errorf("lost address: %q", got)
+		}
+	})
+	for _, tc := range []struct {
+		name     string
+		prior    any
+		response string
+	}{
+		{"stale address", exemptionAddress, document("aws_instance.changed", exemptionExpiry)},
+		{"stale expiry", exemptionAddress, document(exemptionAddress, "2030-01-01T00:00:00Z")},
+		{"preflight not found", nil, fmt.Sprintf(`{"data":{"id":"ex-1","type":"policy_exemption","attributes":{"expiresAt":%q}}}`, exemptionExpiry)},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if r.Method != http.MethodGet {
+					t.Errorf("unexpected mutation %s", r.Method)
+				}
+				if r.URL.Query().Has("fields[policy_exemption]") {
+					w.WriteHeader(http.StatusNotFound)
+					return
+				}
+				fmt.Fprint(w, tc.response)
+			}))
+			defer server.Close()
+			r := &PolicyExemptionResource{client: newTestClient(server.Client(), server.URL)}
+			req := resource.UpdateRequest{
+				State: tfsdk.State{Schema: s, Raw: value(tc.prior, "TEST-1")},
+				Plan:  tfsdk.Plan{Schema: s, Raw: value(exemptionAddress, "TEST-2")},
+			}
+			resp := resource.UpdateResponse{State: req.State}
+			r.Update(ctx, req, &resp)
+			if !resp.Diagnostics.HasError() || !resp.State.Raw.Equal(req.State.Raw) {
+				t.Errorf("expected an error without state loss, got %v", resp.Diagnostics)
+			}
+		})
+	}
+}

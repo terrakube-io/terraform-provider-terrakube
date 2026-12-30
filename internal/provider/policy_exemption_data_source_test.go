@@ -46,6 +46,7 @@ func TestPolicyExemptionDataSource_Read_ById(t *testing.T) {
 			"attributes":{
 				"ruleId":"azure_apim_no_public_network",
 				"ticketReference":"SEC-8842",
+				"resourceAddress":"module.integration.azurerm_api_management.gateway[0]",
 				"justification":"Integration gateway",
 				"expiresAt":"2026-12-31T23:59:59Z"
 			},
@@ -87,6 +88,9 @@ func TestPolicyExemptionDataSource_Read_ById(t *testing.T) {
 	}
 	if state.WorkspaceId.ValueString() != "ws-1" {
 		t.Errorf("WorkspaceId = %q, want ws-1", state.WorkspaceId.ValueString())
+	}
+	if state.ResourceAddress.ValueString() != "module.integration.azurerm_api_management.gateway[0]" {
+		t.Errorf("unexpected resource address %v", state.ResourceAddress)
 	}
 }
 
@@ -138,5 +142,36 @@ func TestPolicyExemptionDataSource_Read_ByRuleId(t *testing.T) {
 	}
 	if state.TicketReference.ValueString() != "SEC-9999" {
 		t.Errorf("TicketReference = %q, want SEC-9999", state.TicketReference.ValueString())
+	}
+	if !state.ResourceAddress.IsNull() {
+		t.Errorf("expected a rule-wide exemption, got %v", state.ResourceAddress)
+	}
+}
+
+func TestPolicyExemptionDataSource_AmbiguousRule(t *testing.T) {
+	ctx := t.Context()
+	s, objType := policyExemptionDataSourceSchemaAndType(t, ctx)
+	mux := http.NewServeMux()
+	mux.HandleFunc("/api/v1/organization", func(w http.ResponseWriter, r *http.Request) {
+		fmt.Fprint(w, `{"data":[{"type":"organization","id":"org-1","attributes":{"name":"enterprise"}}]}`)
+	})
+	mux.HandleFunc("/api/v1/organization/org-1/policyExemption", func(w http.ResponseWriter, r *http.Request) {
+		fmt.Fprint(w, `{"data":[
+			{"type":"policy_exemption","id":"a","attributes":{"ruleId":"rule"}},
+			{"type":"policy_exemption","id":"b","attributes":{"ruleId":"rule","resourceAddress":"aws_instance.web"}}
+		]}`)
+	})
+	server := httptest.NewServer(mux)
+	defer server.Close()
+	d := &PolicyExemptionDataSource{client: newTestClient(server.Client(), server.URL)}
+	config := buildObjectValue(objType, map[string]tftypes.Value{
+		"organization": tftypes.NewValue(tftypes.String, "enterprise"),
+		"rule_id":      tftypes.NewValue(tftypes.String, "rule"),
+	})
+	req := datasource.ReadRequest{Config: tfsdk.Config{Schema: s, Raw: config}}
+	resp := datasource.ReadResponse{State: tfsdk.State{Schema: s}}
+	d.Read(ctx, req, &resp)
+	if !resp.Diagnostics.HasError() || resp.Diagnostics[0].Summary() != "Ambiguous policy exemption" {
+		t.Fatalf("expected a request for the exemption id, got %v", resp.Diagnostics)
 	}
 }

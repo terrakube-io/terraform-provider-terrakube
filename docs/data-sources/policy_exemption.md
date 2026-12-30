@@ -13,6 +13,7 @@ Query a Terrakube OPA Policy Exemption by organization name and exemption ID (or
 ## Example Usage
 
 ```terraform
+# Use the exemption id instead of rule_id when several addresses share a rule.
 data "terrakube_policy_exemption" "by_rule" {
   organization = "my-organization"
   rule_id      = "azure_apim_no_public_network"
@@ -20,6 +21,10 @@ data "terrakube_policy_exemption" "by_rule" {
 
 output "exemption_expires_at" {
   value = data.terrakube_policy_exemption.by_rule.expires_at
+}
+
+output "exemption_resource_address" {
+  value = data.terrakube_policy_exemption.by_rule.resource_address
 }
 ```
 
@@ -42,5 +47,6 @@ output "exemption_expires_at" {
 - `justification` (String) Exemption justification
 - `organization_id` (String) Organization ID (UUID)
 - `project_id` (String) Scoped project ID if project-specific
+- `resource_address` (String) Exact Terraform resource address. Null for an exemption covering the whole rule within its scope.
 - `ticket_reference` (String) Ticket reference (e.g. Jira SEC-8842)
 - `workspace_id` (String) Scoped workspace ID if workspace-specific

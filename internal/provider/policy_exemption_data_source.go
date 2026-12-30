@@ -21,6 +21,7 @@ type PolicyExemptionDataSourceModel struct {
 	Organization    types.String `tfsdk:"organization"`
 	OrganizationId  types.String `tfsdk:"organization_id"`
 	PolicySetId     types.String `tfsdk:"policy_set_id"`
+	ResourceAddress types.String `tfsdk:"resource_address"`
 	RuleId          types.String `tfsdk:"rule_id"`
 	TicketReference types.String `tfsdk:"ticket_reference"`
 	Justification   types.String `tfsdk:"justification"`
@@ -67,6 +68,10 @@ func (d *PolicyExemptionDataSource) Schema(_ context.Context, _ datasource.Schem
 				Optional:    true,
 				Computed:    true,
 				Description: "OPA Rego Rule ID",
+			},
+			"resource_address": schema.StringAttribute{
+				Computed:    true,
+				Description: "Exact Terraform resource address. Null for an exemption covering the whole rule within its scope.",
 			},
 			"ticket_reference": schema.StringAttribute{
 				Computed:    true,
@@ -148,6 +153,16 @@ func (d *PolicyExemptionDataSource) Read(ctx context.Context, req datasource.Rea
 			resp.Diagnostics.AddError("Policy Exemption Not Found", fmt.Sprintf("Policy exemption for rule %s was not found in organization %s.", state.RuleId.ValueString(), state.Organization.ValueString()))
 			return
 		}
+		// Several addresses can share a rule. Choosing the first one could
+		// report the wrong exemption when a caller needs a specific address.
+		if len(exemptions) > 1 {
+			for _, item := range exemptions {
+				if item.ResourceAddress != nil {
+					resp.Diagnostics.AddError("Ambiguous policy exemption", "Multiple exemptions match this rule. Specify the exemption id to select the intended resource address.")
+					return
+				}
+			}
+		}
 		targetExemption = exemptions[0]
 	default:
 		resp.Diagnostics.AddError("Missing Filter Parameter", "Either 'id' or 'rule_id' must be specified to query a policy exemption.")
@@ -155,6 +170,7 @@ func (d *PolicyExemptionDataSource) Read(ctx context.Context, req datasource.Rea
 	}
 
 	state.ID = types.StringValue(targetExemption.ID)
+	state.ResourceAddress = types.StringPointerValue(targetExemption.ResourceAddress)
 	state.RuleId = types.StringValue(stringOrEmpty(targetExemption.RuleID))
 	state.TicketReference = types.StringValue(stringOrEmpty(targetExemption.TicketReference))
 	state.Justification = types.StringValue(stringOrEmpty(targetExemption.Justification))
