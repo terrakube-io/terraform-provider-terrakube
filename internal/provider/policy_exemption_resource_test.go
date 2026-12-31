@@ -114,6 +114,9 @@ func TestPolicyExemptionResource_Create(t *testing.T) {
 	if !contains(receivedBody, `"ticketReference":"SEC-8842"`) {
 		t.Errorf("expected received body to have ticketReference, got: %s", receivedBody)
 	}
+	if contains(receivedBody, "resourceAddress") || !state.ResourceAddress.IsNull() {
+		t.Error("a legacy exemption must omit the address")
+	}
 }
 
 func TestPolicyExemptionResource_Delete(t *testing.T) {

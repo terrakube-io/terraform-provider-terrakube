@@ -27,10 +27,13 @@ data "terrakube_workspace" "api_gateway" {
   organization = data.terrakube_organization.org.name
 }
 
-# Skip one rule in one workspace until the exemption expires.
+# Exempt one exact instance in this workspace until the waiver expires.
+# Use an API and executors that support resource-scoped exemptions.
+# Keep the address in the configuration when importing or editing this exemption.
 resource "terrakube_policy_exemption" "apim_gateway_exemption" {
   organization_id  = data.terrakube_organization.org.id
   policy_set_id    = data.terrakube_policy_set.blast_radius.id
+  resource_address = "module.integration.azurerm_api_management.gateway[0]"
   rule_id          = "azure_apim_no_public_network"
   ticket_reference = "SEC-8842"
   justification    = "Approved third-party integration gateway for Partner Corp per architectural review"
@@ -52,8 +55,9 @@ resource "terrakube_policy_exemption" "apim_gateway_exemption" {
 
 ### Optional
 
-- `expires_at` (String) Expiration timestamp in RFC3339 format (e.g. 2026-12-31T23:59:59Z). After this date, the exemption automatically deactivates.
+- `expires_at` (String) Expiration timestamp in RFC3339 format (e.g. 2026-12-31T23:59:59Z). After this date, the exemption automatically deactivates. When resource_address is set, use whole seconds. UTC offsets and zero fractional seconds are accepted.
 - `project_id` (String) Optional project ID to restrict the exemption to all workspaces in a project
+- `resource_address` (String) Exact Terraform resource address, including module paths and instance keys. Upgrade the API and all executors before using this argument. Omitting it on creation covers the whole rule within its scope. Keep the address and any expiry in the configuration after import. To remove a restriction, clear it explicitly in Terrakube and refresh state. New and changed restrictions require read access and remain expired until verified. If verification fails, review the saved address and expiry before retrying.
 - `workspace_id` (String) Optional workspace ID to restrict the exemption to a specific workspace
 
 ### Read-Only
