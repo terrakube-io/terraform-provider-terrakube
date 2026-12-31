@@ -267,10 +267,12 @@ func (r *PolicyExemptionResource) Update(ctx context.Context, req resource.Updat
 	attributes.updateString("justification", plan.Justification, state.Justification)
 	id := state.ID.ValueString()
 	scoped := !state.ResourceAddress.IsNull() || !plan.ResourceAddress.IsNull()
-	if !scoped || !plan.ExpiresAt.Equal(state.ExpiresAt) {
+	// Even a rule-wide exemption may have been restricted since planning.
+	// Only write an intentional expiry change, and check both fields first.
+	if !plan.ExpiresAt.Equal(state.ExpiresAt) {
 		attributes.updateString("expiresAt", plan.ExpiresAt, state.ExpiresAt)
 	}
-	if scoped {
+	if _, writesExpiry := attributes["expiresAt"]; scoped || writesExpiry {
 		current, err := r.client.PolicyExemptions.GetByID(ctx, id)
 		if err != nil {
 			reportClientError(&resp.Diagnostics, "checking the current exemption address", err)

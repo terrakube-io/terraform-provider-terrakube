@@ -1,10 +1,12 @@
 package provider
 
 import (
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync/atomic"
 	"testing"
 
 	"github.com/hashicorp/terraform-plugin-framework/resource"
@@ -193,6 +195,104 @@ func TestPolicyExemptionResource_AddressUpdate(t *testing.T) {
 			r.Update(ctx, req, &resp)
 			if !resp.Diagnostics.HasError() || !resp.State.Raw.Equal(req.State.Raw) {
 				t.Errorf("expected an error without state loss, got %v", resp.Diagnostics)
+			}
+		})
+	}
+}
+
+func TestPolicyExemptionResource_UnscopedUpdate(t *testing.T) {
+	ctx := t.Context()
+	s, obj := policyExemptionResourceSchemaAndType(t, ctx)
+	value := func(expiry any, ticket string) tftypes.Value {
+		return buildObjectValue(obj, map[string]tftypes.Value{
+			"id":               tftypes.NewValue(tftypes.String, "ex-1"),
+			"policy_set_id":    tftypes.NewValue(tftypes.String, "ps-1"),
+			"ticket_reference": tftypes.NewValue(tftypes.String, ticket),
+			"expires_at":       tftypes.NewValue(tftypes.String, expiry),
+		})
+	}
+	const earlier = "2030-01-01T00:00:00Z"
+	for _, tc := range []struct {
+		name                          string
+		prior, plan                   any
+		currentExpiry, currentAddress any
+		writeExpiry                   bool
+		wantError                     string
+	}{
+		{"ticket after restriction added", exemptionExpiry, exemptionExpiry, earlier, exemptionAddress, false, ""},
+		{"ticket after expiry changed", exemptionExpiry, exemptionExpiry, earlier, nil, false, ""},
+		{"ticket only", exemptionExpiry, exemptionExpiry, exemptionExpiry, nil, false, ""},
+		{"null expiry", nil, nil, nil, nil, false, ""},
+		{"unknown expiry", exemptionExpiry, tftypes.UnknownValue, earlier, nil, false, ""},
+		{"add expiry", nil, exemptionExpiry, nil, nil, true, ""},
+		{"edit expiry", "2032-01-01T01:00:00+01:00", earlier, exemptionExpiry, nil, true, ""},
+		{"clear expiry", exemptionExpiry, nil, exemptionExpiry, nil, true, ""},
+		{"edit after restriction added", exemptionExpiry, earlier, exemptionExpiry, exemptionAddress, false, "Policy exemption address changed"},
+		{"clear after expiry changed", exemptionExpiry, nil, earlier, nil, false, "Policy exemption expiry changed"},
+		{"add after expiry added", nil, exemptionExpiry, earlier, nil, false, "Policy exemption expiry changed"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var patched atomic.Bool
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				switch r.Method {
+				case http.MethodPatch:
+					if tc.wantError != "" || patched.Swap(true) {
+						t.Error("unexpected PATCH")
+					}
+					var body struct{ Data map[string]any }
+					if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+						t.Error(err)
+					}
+					attrs := sentAttributes(body.Data)
+					if _, ok := attrs["resourceAddress"]; ok || attrs["ticketReference"] != "TEST-2" {
+						t.Errorf("unexpected PATCH attributes: %v", attrs)
+					}
+					if got, ok := attrs["expiresAt"]; ok != tc.writeExpiry || (ok && got != tc.plan) {
+						t.Errorf("unexpected expiry in PATCH: %v", attrs)
+					}
+					w.WriteHeader(http.StatusNoContent)
+				case http.MethodGet:
+					expiry := tc.currentExpiry
+					if patched.Load() && tc.writeExpiry {
+						expiry = tc.plan
+					}
+					attrs := map[string]any{"resourceAddress": tc.currentAddress, "expiresAt": expiry, "ticketReference": "TEST-2"}
+					data := map[string]any{"type": "policy_exemption", "id": "ex-1", "attributes": attrs}
+					if err := json.NewEncoder(w).Encode(map[string]any{"data": data}); err != nil {
+						t.Error(err)
+					}
+				default:
+					t.Errorf("unexpected %s", r.Method)
+				}
+			}))
+			defer server.Close()
+			r := &PolicyExemptionResource{client: newTestClient(server.Client(), server.URL)}
+			req := resource.UpdateRequest{
+				State: tfsdk.State{Schema: s, Raw: value(tc.prior, "TEST-1")},
+				Plan:  tfsdk.Plan{Schema: s, Raw: value(tc.plan, "TEST-2")},
+			}
+			resp := resource.UpdateResponse{State: req.State}
+			r.Update(ctx, req, &resp)
+			if tc.wantError != "" {
+				if !resp.Diagnostics.HasError() || resp.Diagnostics[0].Summary() != tc.wantError || !resp.State.Raw.Equal(req.State.Raw) {
+					t.Errorf("expected %q without state loss, got %v", tc.wantError, resp.Diagnostics)
+				}
+				return
+			}
+			if resp.Diagnostics.HasError() || !patched.Load() {
+				t.Fatalf("expected a successful PATCH, got %v", resp.Diagnostics)
+			}
+			wantExpiry := tc.currentExpiry
+			if tc.writeExpiry {
+				wantExpiry = tc.plan
+			}
+			for name, want := range map[string]any{"expires_at": wantExpiry, "resource_address": tc.currentAddress} {
+				if want == nil {
+					want = "<null>"
+				}
+				if got := policyStateString(t, resp.State, name); got != want {
+					t.Errorf("%s = %q, want %q", name, got, want)
+				}
 			}
 		})
 	}
