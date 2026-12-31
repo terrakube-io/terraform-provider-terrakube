@@ -27,12 +27,24 @@ resource "terrakube_registry_provider" "aws" {
   registry_namespace = "hashicorp"
 }
 
-# A provider you build and host yourself.
+# Host the packages yourself. The version and implementation examples use
+# this provider to register releases and their download URLs manually.
 resource "terrakube_registry_provider" "internal" {
-  hosted          = true # Terrakube 2.35+
   organization_id = data.terrakube_organization.org.id
   name            = "internal"
   description     = "Provider for our internal platform"
+}
+
+# Terrakube 2.35+ can host the packages. Use a separate provider because
+# changing hosted forces replacement and can delete existing releases.
+# Register the public key with terrakube_provider_signing_key and upload
+# signed releases. Terrakube creates the versions and implementations.
+# https://github.com/terrakube-io/terrakube/blob/main/docs/ops/registry-provider-publishing.md
+resource "terrakube_registry_provider" "platform" {
+  organization_id = data.terrakube_organization.org.id
+  name            = "platform"
+  description     = "Signed packages hosted in Terrakube"
+  hosted          = true
 }
 ```
 
@@ -63,5 +75,5 @@ The [`terraform import` command](https://developer.hashicorp.com/terraform/cli/c
 
 ```shell
 # Registry provider can be imported with organization_id,id
-terraform import terrakube_registry_provider.example 00000000-0000-0000-0000-000000000000,00000000-0000-0000-0000-000000000000
+terraform import terrakube_registry_provider.internal 00000000-0000-0000-0000-000000000000,00000000-0000-0000-0000-000000000000
 ```
